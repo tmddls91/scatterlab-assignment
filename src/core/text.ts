@@ -28,3 +28,18 @@ export function preview(text: string, max: number): string {
   if (characters.length <= max) return oneLine;
   return characters.slice(0, max).join("") + "…";
 }
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+// "3분 전", "2일 전". now를 인자로 받아 테스트에서 시각을 고정
+export function relativeTime(fromIso: string, now: Date): string {
+  const elapsed = now.getTime() - Date.parse(fromIso);
+  if (elapsed < MINUTE_MS) return "방금 전";
+
+  const formatter = new Intl.RelativeTimeFormat("ko", { numeric: "always" });
+  if (elapsed < HOUR_MS) return formatter.format(-Math.floor(elapsed / MINUTE_MS), "minute");
+  if (elapsed < DAY_MS) return formatter.format(-Math.floor(elapsed / HOUR_MS), "hour");
+  return formatter.format(-Math.floor(elapsed / DAY_MS), "day");
+}
