@@ -1,0 +1,35 @@
+{
+  "name": "zeta-recap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "zeta 대화방에 다시 들어오면 지난 이야기를 리캡으로 보여주는 비공식 크롬 익스텐션",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "test": "vitest run --passWithNoTests",
+    "lint": "tsc --noEmit && eslint .",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}
