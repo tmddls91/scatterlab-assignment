@@ -75,6 +75,30 @@ describe("buildPrompt", () => {
     expect(JSON.stringify(buildGeminiRequest(prompt))).not.toContain("Guest");
   });
 
+  it("닉네임을 알 수 없으면 가릴 수 없으므로 아무것도 보내지 않는다", () => {
+    const nameless: StoredMessage = {
+      ...user("m1", minute(0), "제가 봤어요."),
+      parts: [part(null, "제가 봤어요.", "RIGHT")],
+    };
+    const mention = bot("m2", minute(1), [part("도겸", "Guest 씨, 뭘 봤는데요?")]);
+    expect(buildPrompt(room([nameless, mention]))).toBeNull();
+    // 유저 메시지가 아예 없는 방(도입부만 있는 방)도 닉네임을 모른다.
+    expect(buildPrompt(room([mention]))).toBeNull();
+  });
+
+  it("닉네임을 아는 유저 메시지가 하나라도 있으면 그 닉네임으로 가린다", () => {
+    const nameless: StoredMessage = {
+      ...user("m1", minute(0), "제가 봤어요."),
+      parts: [part(null, "제가 봤어요.", "RIGHT")],
+    };
+    const record = room([
+      nameless,
+      user("m2", minute(1), "정말이에요."),
+      bot("m3", minute(2), [part("도겸", "Guest 씨, 뭘 봤는데요?")]),
+    ]);
+    expect(buildPrompt(record)!.story).toContain("[3] 도겸 (대사): 당신 씨, 뭘 봤는데요?");
+  });
+
   it("근거 보기 원문은 닉네임을 바꾸지 않는다(이 브라우저 안에서만 보인다)", () => {
     const record = room([
       user("m1", minute(0), "제가 봤어요."),
@@ -97,7 +121,7 @@ describe("buildPrompt", () => {
     expect(sources[2]).toEqual({ speaker: "나", text: "*창밖을 본다* 오늘도 배가 안 들어오네요." });
     expect(sources[4]).toEqual({ speaker: "도겸", text: "그 배, 오늘 밤에 올 거야." });
 
-    const long = room([bot("m1", minute(0), [part("하윤", "가".repeat(300))])]);
+    const long = room([user("m1", minute(0), "가".repeat(300))]);
     expect(buildPrompt(long)!.sources[1]?.text).toBe(`${"가".repeat(120)}…`);
   });
 

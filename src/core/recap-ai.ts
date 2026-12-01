@@ -55,6 +55,8 @@ export function buildPrompt(record: RoomRecord): AiPrompt | null {
   const sources: Record<number, Source> = {};
   const messages = sortedMessages(record);
   const nicknames = findNicknames(messages);
+  // 닉네임을 모르면 본문에서 가릴 수 없다. 가리지 못한 채 보내느니 보내지 않는다.
+  if (nicknames.length === 0) return null;
 
   for (const message of messages.slice(-MAX_MESSAGES)) {
     for (const part of message.parts) {
@@ -75,18 +77,22 @@ export function buildPrompt(record: RoomRecord): AiPrompt | null {
   return { story: lines.join("\n"), sources, maxRef: lines.length };
 }
 
-// 유저 메시지의 화자명이 곧 닉네임이다. 긴 것부터 바꿔야 짧은 닉네임이 긴 닉네임의 일부를 먼저 바꾸지 않는다.
+// 유저 메시지의 화자명이 곧 닉네임이다. 화자명이 비어 있는 유저 메시지에서는 알 수 없다.
 function findNicknames(messages: StoredMessage[]): string[] {
   const names = messages
     .filter((message) => message.sender === "USER")
     .flatMap((message) => message.parts.map((part) => part.speaker ?? ""))
-    .filter((name) => Array.from(name).length >= MIN_NICKNAME_LENGTH);
-  return [...new Set(names)].sort((a, b) => b.length - a.length);
+    .filter((name) => name !== "");
+  return [...new Set(names)];
 }
 
 // 캐릭터가 대사에서 유저를 닉네임으로 부르면 본문에 닉네임이 들어 있다. 화자명만 바꿔서는 가려지지 않는다.
 function hideNicknames(text: string, nicknames: string[]): string {
-  return nicknames.reduce((hidden, nickname) => hidden.replaceAll(nickname, "당신"), text);
+  return nicknames
+    .filter((nickname) => Array.from(nickname).length >= MIN_NICKNAME_LENGTH)
+    // 긴 것부터 바꿔야 짧은 닉네임이 긴 닉네임의 일부를 먼저 바꾸지 않는다.
+    .sort((a, b) => b.length - a.length)
+    .reduce((hidden, nickname) => hidden.replaceAll(nickname, "당신"), text);
 }
 
 function describePart(message: StoredMessage, part: StoredPart): { speaker: string; kind: string } {
