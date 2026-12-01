@@ -1,0 +1,6 @@
+data:{"event":"IN_PROGRESS","chunkMessage":{"contents":[{"type":"TEXT","speakerName":"하윤","position":"LEFT","text":"정말?"}]},"index":null}
+
+data:{"event":"IN_PROGRESS","chunkMessage":{"contents":[{"type":"TEXT","speakerName":"하윤","position":"LEFT","text":"정말? *고개를 든다.*"}]},"index":null}
+
+data:{"event":"CHAT_COMPLETE","replyMessage":{"id":"MESSAGE-897-d","roomId":"room-test-1","sender":{"id":"BOT-plot-1","type":"BOT"},"contents":[{"type":"TEXT","speakerName":"하윤","position":"LEFT","text":"정말? *고개를 든다.*"}],"candidateId":"CANDIDATE-d-1","messageTime":"2026-11-28T10:02:05.000Z","isIntro":false},"requestMessage":{"id":"MESSAGE-897-e","roomId":"room-test-1","sender":{"id":"USER-u1","type":"USER"},"contents":[{"type":"TEXT","speakerName":"Guest","position":"RIGHT","text":"도겸 씨, 뭘 봤는데요?"}],"candidateId":"CANDIDATE-e-1","messageTime":"2026-11-28T10:02:00.000Z","isIntro":false},"shouldNudgeSlowChat":false,"index":null}
+

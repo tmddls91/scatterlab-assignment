@@ -1,0 +1,41 @@
+{
+  "messages": [
+    {
+      "id": "MESSAGE-900-a",
+      "roomId": "room-test-1",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "내레이터", "position": "NARRATOR", "text": "*비 내리는 항구 도시. 당신은 등대지기의 조수가 된 지 사흘째다.*" }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T10:00:00.000Z",
+      "isIntro": true
+    },
+    {
+      "id": "MESSAGE-899-b",
+      "roomId": "room-test-1",
+      "sender": { "id": "USER-u1", "type": "USER" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "Guest", "position": "RIGHT", "text": "*창밖을 본다* 오늘도 배가 안 들어오네요." }
+      ],
+      "candidateId": "CANDIDATE-u-1",
+      "messageTime": "2026-11-28T10:01:00.000Z",
+      "isIntro": false
+    },
+    {
+      "id": "MESSAGE-898-c",
+      "roomId": "room-test-1",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "하윤", "position": "LEFT", "text": "*등불을 닦으며* 폭풍이 오기 전엔 늘 이래.\n" },
+        { "type": "TEXT", "speakerName": "도겸", "position": "LEFT", "text": "그 배, 오늘 밤에 올 거야. 내가 봤거든." },
+        { "type": "TEXT", "speakerName": "내레이터", "position": "NARRATOR", "text": "*도겸의 말에 하윤의 손이 멈췄다.*" }
+      ],
+      "candidateId": "CANDIDATE-b-1",
+      "messageTime": "2026-11-28T10:01:05.000Z",
+      "isIntro": false
+    }
+  ],
+  "nextCursor": null,
+  "prevCursor": null
+}

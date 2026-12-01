@@ -1,0 +1,11 @@
+{
+  "id": "room-test-1",
+  "plot": {
+    "id": "plot-1",
+    "name": "등대의 밤",
+    "characters": [
+      { "name": "하윤", "imageUrl": null },
+      { "name": "도겸", "imageUrl": null }
+    ]
+  }
+}
