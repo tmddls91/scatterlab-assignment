@@ -5,6 +5,7 @@ import {
   CONTENT_SOURCE,
   DEFAULT_SETTINGS,
   dismissedKey,
+  isAiEnabled,
   OBSERVER_SOURCE,
   roomKey,
   SETTINGS_KEY,
@@ -77,7 +78,7 @@ export default defineContentScript({
       // 설정을 읽는 사이에 방을 나갔으면 띄우지 않는다.
       if (roomId !== visitRoomId) return;
 
-      await card.show(recap, () => {
+      await card.show({ roomId, recap, aiEnabled: isAiEnabled(settings) }, () => {
         card.hide();
         void browser.storage.local.set({ [dismissedKey(roomId)]: lastMessageId });
       });

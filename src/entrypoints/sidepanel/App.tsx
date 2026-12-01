@@ -1,16 +1,27 @@
 import { useState, type ReactNode } from "react";
 import { buildRuleRecap, type RuleRecap } from "@/core/recap-rule";
-import { roomKey, STATUS_KEY, type CollectStatus, type RoomRecord } from "@/core/types";
+import {
+  DEFAULT_SETTINGS,
+  isAiEnabled,
+  roomKey,
+  SETTINGS_KEY,
+  STATUS_KEY,
+  type CollectStatus,
+  type RoomRecord,
+  type Settings,
+} from "@/core/types";
 import { RecapView } from "@/ui/RecapView";
+import { useAiRecap } from "@/ui/useAiRecap";
+import { useStored } from "@/ui/useStored";
 import { CastTab } from "./CastTab";
 import { ChoicesTab } from "./ChoicesTab";
-import { useActiveRoomId, useStored } from "./hooks";
+import { useActiveRoomId } from "./hooks";
 
 type TabProps = { record: RoomRecord; recap: RuleRecap };
 
 // 탭을 더하려면 여기에 한 줄을 추가
 const TABS: { id: string; label: string; render: (props: TabProps) => ReactNode }[] = [
-  { id: "recap", label: "지난 이야기", render: ({ recap }) => <RecapTab recap={recap} /> },
+  { id: "recap", label: "지난 이야기", render: (props) => <RecapTab {...props} /> },
   { id: "cast", label: "인물", render: ({ record }) => <CastTab record={record} /> },
   { id: "choices", label: "내 선택 기록", render: ({ record }) => <ChoicesTab record={record} /> },
 ];
@@ -89,20 +100,37 @@ function RoomView({ record, recap }: TabProps) {
   );
 }
 
-function RecapTab({ recap }: { recap: RuleRecap }) {
+function RecapTab({ record, recap }: TabProps) {
+  const settings = useStored<Partial<Settings>>(SETTINGS_KEY);
+  const aiEnabled = isAiEnabled({ ...DEFAULT_SETTINGS, ...settings.value });
+  const ai = useAiRecap(record.roomId, aiEnabled);
+
   return (
     <>
-      <RecapView recap={recap} />
-      <p className="panel-hint">
-        설정에서 AI 리캡을 켤 수 있어요.{" "}
-        <button
-          type="button"
-          className="panel-link"
-          onClick={() => void browser.runtime.openOptionsPage()}
-        >
-          설정 열기
-        </button>
-      </p>
+      <RecapView recap={recap} ai={ai.view} />
+      {aiEnabled ? (
+        <p className="panel-hint">
+          <button
+            type="button"
+            className="panel-button"
+            disabled={ai.view.state === "loading"}
+            onClick={() => void ai.request(true)}
+          >
+            {ai.view.state === "none" ? "AI 리캡 만들기" : "다시 만들기"}
+          </button>
+        </p>
+      ) : (
+        <p className="panel-hint">
+          설정에서 AI 리캡을 켤 수 있어요.{" "}
+          <button
+            type="button"
+            className="panel-link"
+            onClick={() => void browser.runtime.openOptionsPage()}
+          >
+            설정 열기
+          </button>
+        </p>
+      )}
     </>
   );
 }

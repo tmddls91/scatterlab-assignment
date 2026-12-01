@@ -333,7 +333,7 @@ type RecapRecord = {
   refs: Record<number, { speaker: string | null; text: string }>; // 근거 보기용 원문 조각
   createdAt: string;
 } | { cacheKey: string; source: "error"; code: AiErrorCode; createdAt: string };
-type Settings = { geminiKey: string | null; aiConsent: boolean; recapAfterHours: number };
+type Settings = { hasGeminiKey: boolean; aiConsent: boolean; recapAfterHours: number }; // 키 자체는 여기에 두지 않는다(T4)
 type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 ```
 
@@ -342,7 +342,8 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 | `room:{roomId}` | `RoomRecord` | content |
 | `recap:{roomId}` | `RecapRecord` | background |
 | `dismissed:{roomId}` | 닫을 때의 마지막 메시지 id | content |
-| `settings` | `Settings` (기본 `{ null, false, 6 }`) | options |
+| `settings` | `Settings` (기본 `{ false, false, 6 }`) | options |
+| `geminiKey` | Gemini API 키 문자열. background와 options만 읽는다. 콘텐츠 스크립트와 패널은 `settings`만 읽는다 | options |
 | `status` | `CollectStatus` | content |
 
 키마다 쓰는 곳이 하나다. 그래서 서로 덮어쓸 일이 없다.
@@ -386,11 +387,11 @@ type RuleRecap = {
 
 ### 11.4 AI 리캡 — `core/recap-ai.ts` + `entrypoints/background.ts`
 
-켜지는 조건: `settings.geminiKey`가 있고 `settings.aiConsent === true`.
+켜지는 조건: 키가 저장돼 있고 `settings.aiConsent === true`. 화면(카드·패널)은 `settings.hasGeminiKey`로 판단하고, background는 실제 `geminiKey` 값으로 판단한다.
 
 **입력 만들기** (`buildPrompt(record)`)
 - 최근 최대 60개 메시지를 시간순으로. 각 `part`에 1부터 번호를 붙인다. 형식: `[12] 카젠 (대사): …` / `[13] 내레이터 (지문): …` / `[14] 나 (행동): …`. 각 조각은 400자에서 자른다.
-- 유저 닉네임·방 id·플롯 id는 넣지 않는다. 유저는 "나"로 적는다.
+- 유저 닉네임·방 id·플롯 id는 넣지 않는다. 유저는 "나"로 적는다. 캐릭터가 대사에서 유저를 닉네임으로 부른 경우를 위해, 본문에 나온 닉네임(유저 메시지의 화자명, 두 글자 이상)도 "당신"으로 바꾼다. 한 글자 닉네임은 다른 낱말 속 글자와 구분할 수 없어 바꾸지 않는다(한계). 닉네임을 하나도 알 수 없으면(유저 메시지가 없거나 화자명이 모두 비어 있으면) 가릴 수 없으므로 Gemini를 부르지 않는다.
 - 시스템 지시(요지):
   - 너는 인터랙티브 소설의 "지난 이야기" 내레이터다.
   - `<story>` 안의 기록만 근거로 쓴다. 기록에 없는 사실을 만들지 않는다.
@@ -402,8 +403,8 @@ type RuleRecap = {
 
 **호출** (background)
 - `POST https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent`, 헤더 `x-goog-api-key`.
-- 본문: `systemInstruction`, `contents`, `generationConfig: { responseMimeType: "application/json", responseSchema, temperature: 0.4, maxOutputTokens: 2048 }`.
-- `GEMINI_MODEL`은 상수 하나. 구현 시점에 Google AI Studio에서 무료로 쓸 수 있는 Flash 계열 최신 id를 확인해 넣는다(모델 id는 자주 바뀐다).
+- 본문: `systemInstruction`, `contents`, `generationConfig: { responseMimeType: "application/json", responseJsonSchema, thinkingConfig: { thinkingLevel: "low" }, maxOutputTokens: 4096 }`. 2026-12-01 공식 문서 기준으로 처음 설계에서 바꾼 것: 스키마 필드는 `responseJsonSchema`(표준 JSON Schema), `temperature`는 3.6 이후 모델에서 폐지되어 뺐다, 생각 과정이 출력 예산을 먹어 답이 잘리지 않도록 생각 수준을 낮추고 예산을 4096으로 늘렸다. 요청은 30초에 끊는다.
+- `GEMINI_MODEL`은 상수 하나. 구현 시점에 Google AI Studio에서 무료로 쓸 수 있는 Flash 계열 최신 id를 확인해 넣는다(모델 id는 자주 바뀐다). 2026-12-01 기준 `gemini-3.8-flash`.
 - 응답이 잘리면(`finishReason`이 `MAX_TOKENS`) `INVALID_OUTPUT`으로 처리한다. thinking 토큰이 출력 예산을 먹는 모델이면 예산 설정을 확인한다.
 
 **검증** (`validateAiRecap(raw, maxRef)`)
@@ -425,10 +426,10 @@ type RuleRecap = {
 어느 경우든 결정적 리캡은 그대로 남는다.
 
 **캐시와 메시지 프로토콜**
-- 캐시 키 = `{마지막 메시지 id}:{candidateId ?? "-"}:{메시지 개수}`. `recap:{roomId}`의 `cacheKey`가 같으면 다시 부르지 않는다.
+- 캐시 키 = `{마지막 메시지 id}:{candidateId ?? "-"}:{메시지 개수}`. `recap:{roomId}`에 같은 `cacheKey`로 **성공한** 리캡이 있으면 다시 부르지 않는다. 실패 기록은 재사용하지 않고 다음 요청에서 다시 시도한다(키를 고친 뒤에도 오류가 남는 것을 막는다). 같은 방의 요청이 겹치면 한 번만 부른다. 단 "다시 만들기"(`force`)는 진행 중인 일반 요청이 끝난 뒤 새로 만든다.
 - 요청: `browser.runtime.sendMessage({ type: "recap:ai", roomId, force?: boolean })` → background가 `room:{roomId}`와 `settings`를 읽고, 만들고, 검증하고, `recap:{roomId}`에 쓴다. 응답 `{ ok: true } | { ok: false, code }`.
 - 카드와 패널은 `recap:{roomId}`의 변경을 `storage.onChanged`로 받아 다시 그린다.
-- 키 확인: `{ type: "key:check" }` → background가 `GET https://generativelanguage.googleapis.com/v1beta/models` (헤더 `x-goog-api-key`)로 200인지 본다.
+- 키 확인: `{ type: "key:check", key }` → background가 받은 키로(아직 저장 전) `GET https://generativelanguage.googleapis.com/v1beta/models` (헤더 `x-goog-api-key`)로 200인지 본다.
 - 키는 로그·오류 메시지에 남기지 않는다.
 
 ## 12. 화면별 명세
@@ -495,8 +496,8 @@ type RuleRecap = {
 
 | 항목 | 동작 |
 |---|---|
-| Gemini API 키 | 비밀번호 입력란 + "확인" 버튼(`key:check`). 결과: "키가 확인됐어요" / "키를 확인하지 못했어요". 키 발급 방법 한 줄과 Google AI Studio 링크 |
-| AI 리캡 사용 동의 | 체크박스, 기본 꺼짐. 설명: "최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임과 방 정보는 보내지 않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고 사람이 검토할 수 있어요." |
+| Gemini API 키 | 비밀번호 입력란 + "확인" 버튼. 누르면 입력한 키로 `key:check`를 보내고, 확인에 성공했을 때만 `geminiKey`에 저장한다(입력란을 비우고 누르면 키를 지운다). 결과: "키가 확인됐어요" / "키를 확인하지 못했어요". 키 발급 방법 한 줄과 Google AI Studio 링크 |
+| AI 리캡 사용 동의 | 체크박스, 기본 꺼짐. 설명: "최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임은 "당신"으로 바꿔 보내고(한 글자 닉네임은 본문에서 가려내지 못해요) 방 정보는 보내지 않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고 사람이 검토할 수 있어요." |
 | 리캡 기준 시간 | 선택: 1 · 3 · 6 · 12 · 24시간 (기본 6) |
 | 저장된 데이터 | "이 브라우저에 저장된 이야기 모두 지우기" + 확인. `room:*`, `recap:*`, `dismissed:*`, `status`를 지운다(설정은 남긴다) |
 

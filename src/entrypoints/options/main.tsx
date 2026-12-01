@@ -1,7 +1,6 @@
 import { createRoot } from "react-dom/client";
-
-function App() {
-  return <h1>지난 이야기 설정</h1>;
-}
+import "@/styles/tokens.css";
+import "./options.css";
+import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(<App />);

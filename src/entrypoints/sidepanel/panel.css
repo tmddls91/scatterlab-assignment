@@ -181,3 +181,19 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.panel-button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.panel-button:disabled {
+  color: var(--text-sub);
+  cursor: default;
+}

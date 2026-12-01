@@ -6,11 +6,22 @@ import { relativeTime } from "@/core/text";
 import tokensCss from "@/styles/tokens.css?inline";
 import { RecapView } from "@/ui/RecapView";
 import recapViewCss from "@/ui/recap-view.css?inline";
+import { useAiRecap } from "@/ui/useAiRecap";
 import cardCss from "./card.css?inline";
 
-type RecapCardProps = { recap: RuleRecap; onClose: () => void };
+export type RecapCardContent = { roomId: string; recap: RuleRecap; aiEnabled: boolean };
 
-function RecapCard({ recap, onClose }: RecapCardProps) {
+type RecapCardProps = RecapCardContent & { onClose: () => void };
+
+function RecapCard({ roomId, recap, aiEnabled, onClose }: RecapCardProps) {
+  const ai = useAiRecap(roomId, aiEnabled);
+  const requestAiRecap = ai.request;
+
+  // 카드가 뜰 때 한 번 요청한다. 방 상태가 그대로면 background가 저장된 리캡을 다시 쓰고 Gemini를 부르지 않는다.
+  useEffect(() => {
+    if (aiEnabled) void requestAiRecap(false);
+  }, [aiEnabled, requestAiRecap]);
+
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -28,7 +39,7 @@ function RecapCard({ recap, onClose }: RecapCardProps) {
         </span>
       </header>
 
-      <RecapView recap={recap} />
+      <RecapView recap={recap} ai={ai.view} />
 
       <footer className="card-footer">
         <p className="card-hint">확장 아이콘을 누르면 인물과 내 선택 기록을 볼 수 있어요</p>
@@ -41,7 +52,7 @@ function RecapCard({ recap, onClose }: RecapCardProps) {
 }
 
 export type RecapCardController = {
-  show(recap: RuleRecap, onClose: () => void): Promise<void>;
+  show(content: RecapCardContent, onClose: () => void): Promise<void>;
   hide(): void;
 };
 
@@ -56,7 +67,7 @@ export function createRecapCard(ctx: ContentScriptContext): RecapCardController 
     mounted = null;
   }
 
-  async function show(recap: RuleRecap, onClose: () => void) {
+  async function show(content: RecapCardContent, onClose: () => void) {
     hide();
     const hideCountAtStart = hideCount;
 
@@ -67,7 +78,7 @@ export function createRecapCard(ctx: ContentScriptContext): RecapCardController 
       css: [tokensCss, recapViewCss, cardCss].join("\n"),
       onMount(container) {
         const root = createRoot(container);
-        root.render(<RecapCard recap={recap} onClose={onClose} />);
+        root.render(<RecapCard {...content} onClose={onClose} />);
         return root;
       },
       onRemove(root) {
