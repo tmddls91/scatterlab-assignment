@@ -12,7 +12,7 @@ export function emptyRoom(roomId: string): RoomRecord {
   return { roomId, plotName: null, characters: [], messages: {}, updatedAt: "" };
 }
 
-export function toStoredMessage(message: ZetaMessage): StoredMessage {
+export function toStoredMessage(message: ZetaMessage, requestedAt: string): StoredMessage {
   return {
     id: message.id,
     sender: message.sender.type,
@@ -26,20 +26,26 @@ export function toStoredMessage(message: ZetaMessage): StoredMessage {
     candidateId: message.candidateId,
     time: message.messageTime,
     isIntro: message.isIntro,
+    requestedAt,
   };
 }
 
 // id 기준 upsert -> 같은 id가 다시 오면 새 값으로 변경 
-export function mergeMessages(
-  record: RoomRecord,
-  incoming: StoredMessage[],
-  now: string,
-): RoomRecord {
+export function mergeMessages(record: RoomRecord, incoming: StoredMessage[]): RoomRecord {
   const messages = { ...record.messages };
+  let updatedAt = record.updatedAt;
   for (const message of incoming) {
+    const existing = messages[message.id];
+    // 먼저 보낸 요청의 응답이 늦게 도착한 것이면 버린다. 도착 순서가 아니라 요청 순서가 기준
+    if (existing && existing.requestedAt > message.requestedAt) continue;
     messages[message.id] = message;
+    updatedAt = later(updatedAt, message.requestedAt);
   }
-  return { ...record, messages, updatedAt: now };
+  return { ...record, messages, updatedAt };
+}
+
+function later(a: string, b: string): string {
+  return a > b ? a : b;
 }
 
 // 메시지 id는 시간순이 아닌 time으로 정렬하고, 같으면 id로 순서를 고정
@@ -56,30 +62,33 @@ export function applyEvent(
   record: RoomRecord,
   kind: TargetKind,
   payload: unknown,
-  now: string,
+  requestedAt: string,
 ): RoomRecord | null {
+  const toStored = (message: ZetaMessage) => toStoredMessage(message, requestedAt);
+
   switch (kind) {
     case "room.seen": {
       const room = roomSchema.safeParse(payload);
       if (!room.success) return null;
       const { name, characters } = room.data.plot;
-      return { ...record, plotName: name, characters, updatedAt: now };
+      const updatedAt = later(record.updatedAt, requestedAt);
+      return { ...record, plotName: name, characters, updatedAt };
     }
     case "messages.page": {
       const page = messagesPageSchema.safeParse(payload);
       if (!page.success) return null;
-      return mergeMessages(record, page.data.messages.map(toStoredMessage), now);
+      return mergeMessages(record, page.data.messages.map(toStored));
     }
     case "message.completed": {
       const complete = chatCompleteSchema.safeParse(payload);
       if (!complete.success) return null;
       const { requestMessage, replyMessage } = complete.data;
-      return mergeMessages(record, [requestMessage, replyMessage].map(toStoredMessage), now);
+      return mergeMessages(record, [requestMessage, replyMessage].map(toStored));
     }
     case "message.updated": {
       const updated = messageUpdatedSchema.safeParse(payload);
       if (!updated.success) return null;
-      return mergeMessages(record, [toStoredMessage(updated.data.message)], now);
+      return mergeMessages(record, [toStored(updated.data.message)]);
     }
   }
 }

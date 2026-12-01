@@ -12,7 +12,9 @@ import type { RoomRecord, StoredMessage } from "../src/core/types";
 import type { TargetKind } from "../src/core/urls";
 import { readFixture, readJsonFixture } from "./fixtures";
 
+// 요청을 보낸 시각. LATER는 NOW보다 나중에 보낸 요청이다.
 const NOW = "2026-12-01T00:00:00.000Z";
+const LATER = "2026-12-01T00:00:05.000Z";
 
 const pagePayload = readJsonFixture("messages-page.json");
 const roomPayload = readJsonFixture("room.json");
@@ -24,17 +26,19 @@ const completePayload: unknown = JSON.parse(
     .slice("data:".length),
 );
 
-const pageMessages = messagesPageSchema.parse(pagePayload).messages.map(toStoredMessage);
-const regenerated = toStoredMessage(messageUpdatedSchema.parse(putPayload).message);
+const pageMessages = messagesPageSchema
+  .parse(pagePayload)
+  .messages.map((each) => toStoredMessage(each, NOW));
+const regenerated = toStoredMessage(messageUpdatedSchema.parse(putPayload).message, LATER);
 
 function message(id: string, time: string): StoredMessage {
-  return { id, sender: "BOT", parts: [], candidateId: null, time, isIntro: false };
+  return { id, sender: "BOT", parts: [], candidateId: null, time, isIntro: false, requestedAt: NOW };
 }
 
-function apply(events: [TargetKind, unknown][]): RoomRecord {
+function apply(events: [kind: TargetKind, payload: unknown, requestedAt?: string][]): RoomRecord {
   let record = emptyRoom("room-test-1");
-  for (const [kind, payload] of events) {
-    const next = applyEvent(record, kind, payload, NOW);
+  for (const [kind, payload, requestedAt = NOW] of events) {
+    const next = applyEvent(record, kind, payload, requestedAt);
     if (next === null) throw new Error(`${kind} 검증 실패`);
     record = next;
   }
@@ -50,6 +54,7 @@ describe("toStoredMessage", () => {
       candidateId: "CANDIDATE-u-1",
       time: "2026-11-28T10:01:00.000Z",
       isIntro: false,
+      requestedAt: NOW,
     });
   });
 
@@ -65,7 +70,7 @@ describe("toStoredMessage", () => {
       messageTime: "2026-11-28T10:00:00.000Z",
       isIntro: false,
     });
-    expect(toStoredMessage(zetaMessage).parts).toEqual([
+    expect(toStoredMessage(zetaMessage, NOW).parts).toEqual([
       { speaker: "하윤", position: "LEFT", text: "안녕." },
     ]);
   });
@@ -73,41 +78,55 @@ describe("toStoredMessage", () => {
 
 describe("mergeMessages", () => {
   it("id 기준으로 넣는다", () => {
-    const record = mergeMessages(emptyRoom("room-test-1"), pageMessages, NOW);
+    const record = mergeMessages(emptyRoom("room-test-1"), pageMessages);
     expect(Object.keys(record.messages)).toHaveLength(3);
     expect(record.updatedAt).toBe(NOW);
   });
 
   it("같은 메시지를 다시 넣어도 결과가 같다", () => {
-    const once = mergeMessages(emptyRoom("room-test-1"), pageMessages, NOW);
-    const twice = mergeMessages(once, pageMessages, NOW);
+    const once = mergeMessages(emptyRoom("room-test-1"), pageMessages);
+    const twice = mergeMessages(once, pageMessages);
     expect(twice).toEqual(once);
   });
 
   it("넣는 순서가 달라도 결과가 같다", () => {
-    const forward = mergeMessages(emptyRoom("room-test-1"), pageMessages, NOW);
-    const backward = mergeMessages(emptyRoom("room-test-1"), [...pageMessages].reverse(), NOW);
+    const forward = mergeMessages(emptyRoom("room-test-1"), pageMessages);
+    const backward = mergeMessages(emptyRoom("room-test-1"), [...pageMessages].reverse());
     expect(backward).toEqual(forward);
   });
 
   it("같은 id가 다시 오면 새 내용으로 바꾸고 개수는 그대로다(재생성)", () => {
-    const before = mergeMessages(emptyRoom("room-test-1"), pageMessages, NOW);
-    const after = mergeMessages(before, [regenerated], NOW);
+    const before = mergeMessages(emptyRoom("room-test-1"), pageMessages);
+    const after = mergeMessages(before, [regenerated]);
     expect(Object.keys(after.messages)).toHaveLength(3);
     expect(after.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
     expect(after.messages["MESSAGE-898-c"]?.parts).toHaveLength(1);
   });
 
+  it("먼저 보낸 요청의 응답이 늦게 도착해도 나중 내용을 되돌리지 않는다", () => {
+    const regeneratedFirst = mergeMessages(emptyRoom("room-test-1"), [regenerated]);
+    const stalePageArrived = mergeMessages(regeneratedFirst, pageMessages);
+    expect(stalePageArrived.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
+    expect(Object.keys(stalePageArrived.messages)).toHaveLength(3);
+  });
+
+  it("같은 id의 다른 내용도 도착 순서와 무관하게 나중에 요청한 쪽이 남는다", () => {
+    const pageThenPut = mergeMessages(mergeMessages(emptyRoom("room-test-1"), pageMessages), [regenerated]);
+    const putThenPage = mergeMessages(mergeMessages(emptyRoom("room-test-1"), [regenerated]), pageMessages);
+    expect(putThenPage).toEqual(pageThenPut);
+    expect(putThenPage.updatedAt).toBe(LATER);
+  });
+
   it("받은 레코드를 고치지 않고 새 레코드를 돌려준다", () => {
     const before = emptyRoom("room-test-1");
-    mergeMessages(before, pageMessages, NOW);
+    mergeMessages(before, pageMessages);
     expect(before.messages).toEqual({});
   });
 });
 
 describe("sortedMessages", () => {
   it("id가 아니라 time 순으로 정렬한다(픽스처는 나중 메시지의 id 숫자가 더 작다)", () => {
-    const record = mergeMessages(emptyRoom("room-test-1"), pageMessages, NOW);
+    const record = mergeMessages(emptyRoom("room-test-1"), pageMessages);
     expect(sortedMessages(record).map((each) => each.id)).toEqual([
       "MESSAGE-900-a",
       "MESSAGE-899-b",
@@ -120,7 +139,6 @@ describe("sortedMessages", () => {
     const record = mergeMessages(
       emptyRoom("room-test-1"),
       [message("b", sameTime), message("a", sameTime)],
-      NOW,
     );
     expect(sortedMessages(record).map((each) => each.id)).toEqual(["a", "b"]);
   });
@@ -129,7 +147,6 @@ describe("sortedMessages", () => {
     const record = mergeMessages(
       emptyRoom("room-test-1"),
       [message("late", "2026-11-28T10:00:00.000Z"), message("early", "2026-11-28T18:30:00.000+09:00")],
-      NOW,
     );
     expect(sortedMessages(record).map((each) => each.id)).toEqual(["early", "late"]);
   });
@@ -174,6 +191,14 @@ describe("applyEvent", () => {
     const expected = apply(events);
     expect(apply([...events].reverse())).toEqual(expected);
     expect(apply([events[1]!, events[0]!, events[2]!, events[1]!, events[2]!])).toEqual(expected);
+  });
+
+  it("재생성 결과(PUT)와 그보다 먼저 요청한 페이지 응답은 도착 순서가 달라도 결과가 같다", () => {
+    const page: [TargetKind, unknown, string] = ["messages.page", pagePayload, NOW];
+    const put: [TargetKind, unknown, string] = ["message.updated", putPayload, LATER];
+    const expected = apply([page, put]);
+    expect(apply([put, page])).toEqual(expected);
+    expect(expected.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
   });
 
   it("모양이 다른 응답이면 null을 돌려주고 추측해서 저장하지 않는다", () => {

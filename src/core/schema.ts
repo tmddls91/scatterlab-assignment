@@ -52,6 +52,7 @@ export const observedEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.enum(["room.seen", "messages.page", "message.completed", "message.updated"]),
     roomId: z.string(),
+    requestedAt: z.string(),
     payload: z.unknown(),
   }),
   z.object({ type: z.literal("observe.error"), roomId: z.string(), reason: z.string() }),
