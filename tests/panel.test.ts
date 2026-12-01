@@ -84,6 +84,14 @@ describe("buildCast", () => {
     expect(buildCast(tie).map((member) => member.name)).toEqual(["나", "가"]);
   });
 
+  it("도입부에 나온 캐릭터의 대사도 센다(이야기에 실제로 나온 대사다)", () => {
+    const withIntro = room([
+      bot("m1", minute(0), [part("하윤", "어서 와.")], true),
+      bot("m2", minute(1), [part("하윤", "앉아.")]),
+    ]);
+    expect(buildCast(withIntro)[0]?.lineCount).toBe(2);
+  });
+
   it("메시지가 없으면 빈 배열이다", () => {
     expect(buildCast(emptyRoom("room-test-1"))).toEqual([]);
   });
