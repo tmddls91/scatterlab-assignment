@@ -54,7 +54,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 지문은 text 안에서 *...* 로 감싸져 있다. contents.type은 "TEXT"만 저장한다.
 
 ## 절대 지킬 불변식
-- zeta 서버로 요청을 새로 보내지 않는다. 관찰만 한다.
+- zeta API(api.zeta-ai.io)로 요청을 새로 보내지 않는다. 관찰만 한다. 캐릭터 이미지는 zeta가 응답에 담아 준 주소를 `<img>`로 그대로 표시한다(토큰 없이, zeta 화면이 이미 하는 것과 같은 요청).
 - 원본 Response를 바꾸거나 소비하지 않는다. 항상 res.clone()을 읽는다. 래퍼 안의 예외는 전부 잡고 페이지에는 원본을 돌려준다.
 - 토큰·쿠키·localStorage·Authorization 헤더를 읽지 않는다.
 - SSE는 스트림 종료를 기다리지 않는다. reader로 읽으며 CHAT_COMPLETE 이벤트에서 확정한다(종료가 안 오는 경우가 실측됨).
