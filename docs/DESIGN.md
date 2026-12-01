@@ -221,6 +221,7 @@ zeta-recap/
 │   │   ├── text.ts              대사/지문 분리, 미리보기 자르기
 │   │   ├── store.ts             방 레코드 병합(upsert), 정렬, 쓰기 큐
 │   │   ├── recap-rule.ts        결정적 리캡, 재입장 판단
+│   │   ├── panel.ts             사이드패널용 인물 목록, 내 선택 기록
 │   │   ├── recap-ai.ts          프롬프트 만들기, 응답 검증, 캐시 키
 │   │   └── types.ts             저장 타입, 메시지 프로토콜
 │   ├── entrypoints/
