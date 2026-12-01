@@ -1,0 +1,45 @@
+import { useCallback, useState } from "react";
+import { recapKey, type AiErrorCode, type RecapRecord, type RecapRequest } from "@/core/types";
+import { useStored } from "./useStored";
+
+export type AiRecap = Extract<RecapRecord, { source: "ai" }>;
+
+// 화면이 AI 리캡 자리에 무엇을 그릴지
+export type AiView =
+  | { state: "off" } // 키가 없거나 동의하지 않음
+  | { state: "none" } // 켜져 있지만 아직 만든 적 없음
+  | { state: "loading" }
+  | { state: "ready"; recap: AiRecap }
+  | { state: "error"; code: AiErrorCode };
+
+// 카드와 패널이 함께 쓴다. 저장된 AI 리캡을 구독하고, background에 만들어 달라고 요청한다.
+export function useAiRecap(roomId: string, enabled: boolean) {
+  const stored = useStored<RecapRecord>(recapKey(roomId));
+  const [requesting, setRequesting] = useState(false);
+
+  const request = useCallback(
+    async (force: boolean) => {
+      setRequesting(true);
+      try {
+        const message: RecapRequest = { type: "recap:ai", roomId, force };
+        // 결과는 응답이 아니라 저장소(recap:{roomId})의 변화로 받는다.
+        await browser.runtime.sendMessage(message);
+      } catch {
+        // background가 응답하지 못한 경우. 저장된 결과가 없으면 결정적 리캡만 보인다.
+      } finally {
+        setRequesting(false);
+      }
+    },
+    [roomId],
+  );
+
+  return { view: toView(enabled, requesting, stored.value), request };
+}
+
+function toView(enabled: boolean, requesting: boolean, record: RecapRecord | undefined): AiView {
+  if (!enabled) return { state: "off" };
+  if (requesting) return { state: "loading" };
+  if (record === undefined) return { state: "none" };
+  if (record.source === "ai") return { state: "ready", recap: record };
+  return { state: "error", code: record.code };
+}
