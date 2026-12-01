@@ -91,6 +91,10 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
   const result = await callGemini(apiKey, prompt);
   const createdAt = new Date().toISOString();
 
+  // 기다리는 사이에 "저장된 이야기 모두 지우기"로 방이 지워졌으면, 지운 대화의 요약을 다시 만들어 두지 않는다.
+  const afterCall = await browser.storage.local.get(roomKey(roomId));
+  if (afterCall[roomKey(roomId)] === undefined) return { ok: false, code: "NETWORK" };
+
   if (typeof result === "string") {
     const failed: RecapRecord = { cacheKey, source: "error", code: result, createdAt };
     await browser.storage.local.set({ [recapKey(roomId)]: failed });
