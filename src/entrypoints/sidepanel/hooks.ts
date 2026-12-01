@@ -35,36 +35,3 @@ export function useActiveRoomId(): string | null {
 
   return roomId;
 }
-
-type Stored<T> = { loading: boolean; value: T | undefined };
-
-// 저장소의 키 하나를 읽고, 바뀌면 다시 그리게 한다. 
-export function useStored<T>(key: string | null): Stored<T> {
-  // 값과 함께 어느 키에서 읽은 값인지를 기억
-  const [loaded, setLoaded] = useState<{ key: string; value: T | undefined } | null>(null);
-
-  useEffect(() => {
-    if (key === null) return;
-
-    let unmounted = false;
-    void browser.storage.local.get(key).then((items) => {
-      if (!unmounted) setLoaded({ key, value: items[key] as T | undefined });
-    });
-
-    const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
-      const change = changes[key];
-      if (area !== "local" || change === undefined) return;
-      setLoaded({ key, value: change.newValue as T | undefined });
-    };
-    browser.storage.onChanged.addListener(onChanged);
-    return () => {
-      unmounted = true;
-      browser.storage.onChanged.removeListener(onChanged);
-    };
-  }, [key]);
-
-  if (key === null) return { loading: false, value: undefined };
-  // 키가 바뀐 직후에는 이전 키의 값이 남아 있다. 그 값을 새 키의 값처럼 그리지 않도록 읽는 중으로 판단 
-  if (loaded?.key !== key) return { loading: true, value: undefined };
-  return { loading: false, value: loaded.value };
-}
