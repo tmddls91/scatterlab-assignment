@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { preview, splitSegments } from "../src/core/text";
+import { preview, relativeTime, splitSegments } from "../src/core/text";
 
 describe("splitSegments", () => {
   it("*…*는 지문, 나머지는 대사로 나눈다", () => {
@@ -69,5 +69,31 @@ describe("preview", () => {
 
   it("이모지 한 글자를 반으로 자르지 않는다", () => {
     expect(preview("가😀나", 2)).toBe("가😀…");
+  });
+});
+
+describe("relativeTime", () => {
+  const now = new Date("2026-12-01T12:00:00.000Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const MINUTE = 60 * 1000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  it("1분이 안 됐으면 '방금 전'이다", () => {
+    expect(relativeTime(ago(0), now)).toBe("방금 전");
+    expect(relativeTime(ago(59 * 1000), now)).toBe("방금 전");
+  });
+
+  it("1시간 미만은 분, 하루 미만은 시간, 그 이상은 일로 적는다", () => {
+    expect(relativeTime(ago(3 * MINUTE), now)).toBe("3분 전");
+    expect(relativeTime(ago(59 * MINUTE), now)).toBe("59분 전");
+    expect(relativeTime(ago(HOUR), now)).toBe("1시간 전");
+    expect(relativeTime(ago(23 * HOUR + 59 * MINUTE), now)).toBe("23시간 전");
+    expect(relativeTime(ago(2 * DAY), now)).toBe("2일 전");
+    expect(relativeTime(ago(40 * DAY), now)).toBe("40일 전");
+  });
+
+  it("시계가 어긋나 미래 시각이 와도 '방금 전'이다", () => {
+    expect(relativeTime(ago(-5 * MINUTE), now)).toBe("방금 전");
   });
 });

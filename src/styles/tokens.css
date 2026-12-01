@@ -1,0 +1,25 @@
+:root,
+:host {
+  --bg: #121214;
+  --surface: #1e1e22;
+  --surface-2: #2a2a30;
+  --border: #34343c;
+  --text: #f2f2f5;
+  --text-sub: #a1a1aa;
+  --accent: #6d3cff;
+  --accent-weak: rgba(109, 60, 255, 0.16);
+  --warning: #f5b84b;
+  --danger: #ff6b6b;
+
+  --font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+    sans-serif;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius: 8px;
+}

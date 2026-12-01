@@ -12,7 +12,7 @@ import type { RoomRecord, StoredMessage } from "../src/core/types";
 import type { TargetKind } from "../src/core/urls";
 import { readFixture, readJsonFixture } from "./fixtures";
 
-// 요청을 보낸 시각. LATER는 NOW보다 나중에 보낸 요청이다.
+// 요청을 보낸 시각. LATER는 NOW보다 나중에 보낸 요청
 const NOW = "2026-12-01T00:00:00.000Z";
 const LATER = "2026-12-01T00:00:05.000Z";
 
