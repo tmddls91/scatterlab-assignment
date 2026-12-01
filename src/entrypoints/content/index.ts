@@ -20,14 +20,19 @@ export default defineContentScript({
     let halted = false;
     let reportedOk = false;
 
-    async function save(kind: TargetKind, roomId: string, payload: unknown): Promise<void> {
+    async function save(
+      kind: TargetKind,
+      roomId: string,
+      requestedAt: string,
+      payload: unknown,
+    ): Promise<void> {
       if (halted) return;
       const key = roomKey(roomId);
       const now = new Date().toISOString();
 
       const stored = await browser.storage.local.get(key);
       const record = (stored[key] as RoomRecord | undefined) ?? emptyRoom(roomId);
-      const next = applyEvent(record, kind, payload, now);
+      const next = applyEvent(record, kind, payload, requestedAt);
 
       if (next === null) {
         halted = true;
@@ -42,19 +47,28 @@ export default defineContentScript({
       }
     }
 
+    const announceReady = () => {
+      const ready: ReadySignal = { source: CONTENT_SOURCE, type: "ready" };
+      window.postMessage(ready, location.origin);
+    };
+
     window.addEventListener("message", (message) => {
       if (message.source !== window || message.data?.source !== OBSERVER_SOURCE) return;
+      // 관찰자가 나중에 붙었다는 신호다. 처음 보낸 ready를 놓쳤을 테니 다시 보낸다.
+      if (message.data.type === "observer.ready") {
+        announceReady();
+        return;
+      }
       // 페이지도 같은 모양의 메시지를 보낼 수 있다. 봉투가 어긋난 것은 무시하고, 내용은 save에서 다시 검증
       const event = observedEventSchema.safeParse(message.data);
       if (!event.success || event.data.type === "observe.error") return;
 
-      const { type, roomId, payload } = event.data;
+      const { type, roomId, requestedAt, payload } = event.data;
       // 저장 실패(용량, 확장 재시작 등)가 페이지 콘솔에 오류로 남지 않도록 
-      enqueue(roomKey(roomId), () => save(type, roomId, payload)).catch(() => undefined);
+      enqueue(roomKey(roomId), () => save(type, roomId, requestedAt, payload)).catch(() => undefined);
     });
 
-    const ready: ReadySignal = { source: CONTENT_SOURCE, type: "ready" };
-    window.postMessage(ready, location.origin);
+    announceReady();
   },
 });
 
