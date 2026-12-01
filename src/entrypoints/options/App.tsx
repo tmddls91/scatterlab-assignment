@@ -17,7 +17,9 @@ const STORY_KEY_PREFIXES = ["room:", "recap:", "dismissed:"];
 export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [apiKey, setApiKey] = useState("");
+  const [checkingKey, setCheckingKey] = useState(false);
   const [keyMessage, setKeyMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
 
   useEffect(() => {
@@ -29,37 +31,55 @@ export function App() {
 
   if (settings === null) return null;
 
-  // 설정은 해당 화면에서만 사용하고, 바꾸는 즉시 저장
-  function saveSettings(next: Settings) {
-    setSettings(next);
-    void browser.storage.local.set({ [SETTINGS_KEY]: next });
+  // 설정은 이 화면에서만 쓴다. 바꿀 항목만 받아 저장소의 최신 값에 합친다.
+  // 화면이 들고 있던 예전 값으로 통째로 덮으면, 키 확인을 기다리는 동안 바꾼 동의가 되돌아간다.
+  async function updateSettings(change: Partial<Settings>) {
+    try {
+      const stored = await browser.storage.local.get(SETTINGS_KEY);
+      const latest = stored[SETTINGS_KEY] as Partial<Settings> | undefined;
+      const next: Settings = { ...DEFAULT_SETTINGS, ...latest, ...change };
+      await browser.storage.local.set({ [SETTINGS_KEY]: next });
+      // 저장에 성공한 뒤에만 화면을 바꾼다. 실패했는데 동의가 꺼진 것처럼 보이면 안 된다.
+      setSettings(next);
+      setSaveError("");
+    } catch {
+      setSaveError("설정을 저장하지 못했어요. 다시 시도해 주세요");
+    }
   }
 
-  async function saveAndCheckKey(current: Settings) {
-    const trimmed = apiKey.trim();
-    setApiKey(trimmed);
+  // 확인하는 동안에는 버튼을 막는다. 확인이 겹치면 늦게 도착한 응답이 지운 키를 되살릴 수 있다.
+  async function saveAndCheckKey() {
+    setCheckingKey(true);
+    try {
+      const trimmed = apiKey.trim();
+      setApiKey(trimmed);
 
-    if (trimmed === "") {
-      await browser.storage.local.remove(GEMINI_KEY_KEY);
-      saveSettings({ ...current, hasGeminiKey: false });
-      setKeyMessage("키를 지웠어요");
-      return;
+      if (trimmed === "") {
+        await browser.storage.local.remove(GEMINI_KEY_KEY);
+        await updateSettings({ hasGeminiKey: false });
+        setKeyMessage("키를 지웠어요");
+        return;
+      }
+
+      setKeyMessage("키를 확인하는 중…");
+      const request: KeyCheckRequest = { type: "key:check", key: trimmed };
+      const response: KeyCheckResponse | undefined = await browser.runtime
+        .sendMessage(request)
+        .catch(() => undefined);
+
+      // 확인에 실패한 키는 저장하지 않는다. 틀린 키가 남으면 방마다 키 오류가 뜬다.
+      if (!response?.ok) {
+        setKeyMessage("키를 확인하지 못했어요. 저장하지 않았어요");
+        return;
+      }
+      await browser.storage.local.set({ [GEMINI_KEY_KEY]: trimmed });
+      await updateSettings({ hasGeminiKey: true });
+      setKeyMessage("키가 확인됐어요");
+    } catch {
+      setKeyMessage("키를 저장하지 못했어요. 다시 시도해 주세요");
+    } finally {
+      setCheckingKey(false);
     }
-
-    setKeyMessage("키를 확인하는 중…");
-    const request: KeyCheckRequest = { type: "key:check", key: trimmed };
-    const response: KeyCheckResponse | undefined = await browser.runtime
-      .sendMessage(request)
-      .catch(() => undefined);
-
-    // 확인에 실패한 키는 저장하지 않는다. 틀린 키가 남으면 방마다 키 오류가 뜬다.
-    if (!response?.ok) {
-      setKeyMessage("키를 확인하지 못했어요. 저장하지 않았어요");
-      return;
-    }
-    await browser.storage.local.set({ [GEMINI_KEY_KEY]: trimmed });
-    saveSettings({ ...current, hasGeminiKey: true });
-    setKeyMessage("키가 확인됐어요");
   }
 
   async function clearStories() {
@@ -85,6 +105,9 @@ export function App() {
 
       <p className="options-ai-state">AI 리캡: {isAiEnabled(settings) ? "켜짐" : "꺼짐"}</p>
       <p className="options-help">키가 있고 사용에 동의했을 때만 켜져요.</p>
+      <p className="options-error" role="alert">
+        {saveError}
+      </p>
 
       <section className="options-field">
         <label className="options-label" htmlFor="gemini-key">
@@ -97,12 +120,14 @@ export function App() {
             type="password"
             autoComplete="off"
             value={apiKey}
+            disabled={checkingKey}
             onChange={(event) => setApiKey(event.target.value)}
           />
           <button
             type="button"
             className="options-button"
-            onClick={() => void saveAndCheckKey(settings)}
+            disabled={checkingKey}
+            onClick={() => void saveAndCheckKey()}
           >
             확인
           </button>
@@ -123,7 +148,7 @@ export function App() {
           <input
             type="checkbox"
             checked={settings.aiConsent}
-            onChange={(event) => saveSettings({ ...settings, aiConsent: event.target.checked })}
+            onChange={(event) => void updateSettings({ aiConsent: event.target.checked })}
           />
           AI 리캡 사용에 동의해요
         </label>
@@ -144,7 +169,7 @@ export function App() {
           className="options-input"
           value={settings.recapAfterHours}
           onChange={(event) =>
-            saveSettings({ ...settings, recapAfterHours: Number(event.target.value) })
+            void updateSettings({ recapAfterHours: Number(event.target.value) })
           }
         >
           {HOUR_CHOICES.map((hours) => (

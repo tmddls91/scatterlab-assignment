@@ -92,3 +92,15 @@ body {
 .options-help a {
   color: var(--text);
 }
+
+.options-error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+}
+
+.options-button:disabled,
+.options-input:disabled {
+  color: var(--text-sub);
+  cursor: default;
+}
