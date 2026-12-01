@@ -1,0 +1,72 @@
+/* 화면 기준으로 고정한다. zeta의 레이아웃 요소에 기대지 않는다. */
+.card {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+}
+
+.card-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.card-last-played {
+  font-size: var(--text-sm);
+  color: var(--text-sub);
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.card-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-sub);
+}
+
+.card-close {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.card-close:hover {
+  border-color: var(--accent);
+}
