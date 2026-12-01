@@ -1,0 +1,13 @@
+{
+  "message": {
+    "id": "MESSAGE-898-c",
+    "roomId": "room-test-1",
+    "sender": { "id": "BOT-plot-1", "type": "BOT" },
+    "contents": [
+      { "type": "TEXT", "speakerName": "도겸", "position": "LEFT", "text": "배는 안 와. 대신 다른 게 올 거야." }
+    ],
+    "candidateId": "CANDIDATE-b-2",
+    "messageTime": "2026-11-28T10:01:05.000Z",
+    "isIntro": false
+  }
+}

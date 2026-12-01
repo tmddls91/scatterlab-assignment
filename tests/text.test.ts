@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { preview, splitSegments } from "../src/core/text";
+
+describe("splitSegments", () => {
+  it("*…*는 지문, 나머지는 대사로 나눈다", () => {
+    expect(splitSegments("*창밖을 본다* 오늘도 배가 안 들어오네요.")).toEqual([
+      { kind: "narration", text: "창밖을 본다" },
+      { kind: "dialogue", text: "오늘도 배가 안 들어오네요." },
+    ]);
+  });
+
+  it("지문만 있는 글", () => {
+    expect(splitSegments("*도겸의 말에 하윤의 손이 멈췄다.*")).toEqual([
+      { kind: "narration", text: "도겸의 말에 하윤의 손이 멈췄다." },
+    ]);
+  });
+
+  it("대사만 있는 글", () => {
+    expect(splitSegments("그 배, 오늘 밤에 올 거야.")).toEqual([
+      { kind: "dialogue", text: "그 배, 오늘 밤에 올 거야." },
+    ]);
+  });
+
+  it("대사와 지문이 번갈아 나오면 순서를 지킨다", () => {
+    expect(splitSegments("정말? *고개를 든다.* 언제? *창가로 간다*")).toEqual([
+      { kind: "dialogue", text: "정말?" },
+      { kind: "narration", text: "고개를 든다." },
+      { kind: "dialogue", text: "언제?" },
+      { kind: "narration", text: "창가로 간다" },
+    ]);
+  });
+
+  it("앞뒤 공백과 줄바꿈을 지운다", () => {
+    expect(splitSegments("  * 등불을 닦으며 *  폭풍이 오기 전엔 늘 이래.\n")).toEqual([
+      { kind: "narration", text: "등불을 닦으며" },
+      { kind: "dialogue", text: "폭풍이 오기 전엔 늘 이래." },
+    ]);
+  });
+
+  it("빈 조각은 넣지 않는다", () => {
+    expect(splitSegments("")).toEqual([]);
+    expect(splitSegments("  \n ")).toEqual([]);
+    expect(splitSegments("**")).toEqual([]);
+    expect(splitSegments("* *대사")).toEqual([{ kind: "dialogue", text: "대사" }]);
+  });
+
+  it("짝이 없는 *는 지문으로 추측하지 않고 대사에 그대로 둔다", () => {
+    expect(splitSegments("별 * 하나")).toEqual([{ kind: "dialogue", text: "별 * 하나" }]);
+    expect(splitSegments("*웃는다* 그래 *")).toEqual([
+      { kind: "narration", text: "웃는다" },
+      { kind: "dialogue", text: "그래 *" },
+    ]);
+  });
+});
+
+describe("preview", () => {
+  it("max자 이하면 그대로 둔다", () => {
+    expect(preview("배는 안 와.", 80)).toBe("배는 안 와.");
+    expect(preview("12345", 5)).toBe("12345");
+  });
+
+  it("max자를 넘으면 자르고 …를 붙인다", () => {
+    expect(preview("123456", 5)).toBe("12345…");
+  });
+
+  it("줄바꿈과 이어진 공백을 공백 하나로 바꾼다", () => {
+    expect(preview("첫 줄\n\n둘째 줄\t 끝 \n", 80)).toBe("첫 줄 둘째 줄 끝");
+  });
+
+  it("이모지 한 글자를 반으로 자르지 않는다", () => {
+    expect(preview("가😀나", 2)).toBe("가😀…");
+  });
+});
