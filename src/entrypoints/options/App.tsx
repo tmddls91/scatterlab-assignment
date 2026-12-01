@@ -46,15 +46,20 @@ export function App() {
       return;
     }
 
-    await browser.storage.local.set({ [GEMINI_KEY_KEY]: trimmed });
-    saveSettings({ ...current, hasGeminiKey: true });
     setKeyMessage("키를 확인하는 중…");
-
-    const request: KeyCheckRequest = { type: "key:check" };
+    const request: KeyCheckRequest = { type: "key:check", key: trimmed };
     const response: KeyCheckResponse | undefined = await browser.runtime
       .sendMessage(request)
       .catch(() => undefined);
-    setKeyMessage(response?.ok ? "키가 확인됐어요" : "키를 확인하지 못했어요");
+
+    // 확인에 실패한 키는 저장하지 않는다. 틀린 키가 남으면 방마다 키 오류가 뜬다.
+    if (!response?.ok) {
+      setKeyMessage("키를 확인하지 못했어요. 저장하지 않았어요");
+      return;
+    }
+    await browser.storage.local.set({ [GEMINI_KEY_KEY]: trimmed });
+    saveSettings({ ...current, hasGeminiKey: true });
+    setKeyMessage("키가 확인됐어요");
   }
 
   async function clearStories() {
@@ -109,7 +114,7 @@ export function App() {
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
             Google AI Studio
           </a>
-          에서 무료로 발급받을 수 있어요. 확인을 누르면 이 브라우저에만 저장돼요.
+          에서 무료로 발급받을 수 있어요. 확인된 키만 이 브라우저에 저장돼요.
         </p>
       </section>
 
@@ -123,8 +128,9 @@ export function App() {
           AI 리캡 사용에 동의해요
         </label>
         <p className="options-help">
-          최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임과 방
-          정보는 보내지 않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고
+          최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임은
+          "당신"으로 바꿔 보내고(한 글자 닉네임은 본문에서 가려내지 못해요) 방 정보는 보내지
+          않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고
           사람이 검토할 수 있어요.
         </p>
       </section>

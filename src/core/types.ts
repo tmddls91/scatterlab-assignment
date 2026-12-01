@@ -73,7 +73,8 @@ export function recapKey(roomId: string): string {
 export type RecapRequest = { type: "recap:ai"; roomId: string; force?: boolean };
 export type RecapResponse = { ok: true } | { ok: false; code: AiErrorCode };
 
-export type KeyCheckRequest = { type: "key:check" };
+// 아직 저장하지 않은 키를 확인한다. 확인에 성공한 키만 options가 저장한다.
+export type KeyCheckRequest = { type: "key:check"; key: string };
 export type KeyCheckResponse = { ok: boolean };
 
 // 페이지 안 메시지 프로토콜 (MAIN world 관찰자 <-> 콘텐츠 스크립트)
