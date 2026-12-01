@@ -65,6 +65,33 @@ describe("buildPrompt", () => {
     expect(everything).not.toContain("등대의 밤");
   });
 
+  it("캐릭터가 본문에서 부른 닉네임도 '당신'으로 바꿔 보낸다", () => {
+    const record = room([
+      user("m1", minute(0), "제가 봤어요."),
+      bot("m2", minute(1), [part("도겸", "Guest 씨, 뭘 봤는데요? Guest라면 알겠죠.")]),
+    ]);
+    const prompt = buildPrompt(record)!;
+    expect(prompt.story).toContain("[2] 도겸 (대사): 당신 씨, 뭘 봤는데요? 당신라면 알겠죠.");
+    expect(JSON.stringify(buildGeminiRequest(prompt))).not.toContain("Guest");
+  });
+
+  it("근거 보기 원문은 닉네임을 바꾸지 않는다(이 브라우저 안에서만 보인다)", () => {
+    const record = room([
+      user("m1", minute(0), "제가 봤어요."),
+      bot("m2", minute(1), [part("도겸", "Guest 씨, 뭘 봤는데요?")]),
+    ]);
+    expect(buildPrompt(record)!.sources[2]?.text).toBe("Guest 씨, 뭘 봤는데요?");
+  });
+
+  it("한 글자 닉네임은 바꾸지 않는다(다른 낱말 속 글자까지 바뀌어 기록이 망가진다)", () => {
+    const oneLetter: StoredMessage = {
+      ...user("m1", minute(0), "나도 가고 싶다."),
+      parts: [part("나", "나도 가고 싶다.", "RIGHT")],
+    };
+    const record = room([oneLetter, bot("m2", minute(1), [part("하윤", "나중에 가자.")])]);
+    expect(buildPrompt(record)!.story).toContain("[2] 하윤 (대사): 나중에 가자.");
+  });
+
   it("근거 보기에 쓸 원문 조각을 번호별로 담는다(유저는 '나', 120자)", () => {
     const sources = buildPrompt(story)!.sources;
     expect(sources[2]).toEqual({ speaker: "나", text: "*창밖을 본다* 오늘도 배가 안 들어오네요." });

@@ -9,6 +9,8 @@ const MAX_MESSAGES = 60;
 const PROMPT_PART_MAX_LENGTH = 400;
 const SOURCE_MAX_LENGTH = 120;
 const MIN_LINES = 2;
+// 이보다 짧은 닉네임은 본문에서 가려내지 않는다. 한 글자는 다른 낱말 속 글자와 구분할 수 없다.
+const MIN_NICKNAME_LENGTH = 2;
 
 const SYSTEM_INSTRUCTION = `너는 인터랙티브 소설의 "지난 이야기" 내레이터다.
 - <story> 안의 기록만 근거로 쓴다. 기록에 없는 사실을 만들지 않는다.
@@ -51,8 +53,10 @@ export type AiPrompt = {
 export function buildPrompt(record: RoomRecord): AiPrompt | null {
   const lines: string[] = [];
   const sources: Record<number, Source> = {};
+  const messages = sortedMessages(record);
+  const nicknames = findNicknames(messages);
 
-  for (const message of sortedMessages(record).slice(-MAX_MESSAGES)) {
+  for (const message of messages.slice(-MAX_MESSAGES)) {
     for (const part of message.parts) {
       // 기록이 구분 태그를 흉내 내 지시처럼 읽히는 것을 막는다.
       const text = part.text.replace(/<\/?story>/gi, "");
@@ -60,13 +64,29 @@ export function buildPrompt(record: RoomRecord): AiPrompt | null {
 
       const ref = lines.length + 1;
       const { speaker, kind } = describePart(message, part);
-      lines.push(`[${ref}] ${speaker} (${kind}): ${preview(text, PROMPT_PART_MAX_LENGTH)}`);
+      const outgoing = preview(hideNicknames(text, nicknames), PROMPT_PART_MAX_LENGTH);
+      lines.push(`[${ref}] ${speaker} (${kind}): ${outgoing}`);
+      // 근거 보기는 이 브라우저 안에서만 보이므로 원문 그대로 둔다.
       sources[ref] = { speaker, text: preview(text, SOURCE_MAX_LENGTH) };
     }
   }
 
   if (lines.length === 0) return null;
   return { story: lines.join("\n"), sources, maxRef: lines.length };
+}
+
+// 유저 메시지의 화자명이 곧 닉네임이다. 긴 것부터 바꿔야 짧은 닉네임이 긴 닉네임의 일부를 먼저 바꾸지 않는다.
+function findNicknames(messages: StoredMessage[]): string[] {
+  const names = messages
+    .filter((message) => message.sender === "USER")
+    .flatMap((message) => message.parts.map((part) => part.speaker ?? ""))
+    .filter((name) => Array.from(name).length >= MIN_NICKNAME_LENGTH);
+  return [...new Set(names)].sort((a, b) => b.length - a.length);
+}
+
+// 캐릭터가 대사에서 유저를 닉네임으로 부르면 본문에 닉네임이 들어 있다. 화자명만 바꿔서는 가려지지 않는다.
+function hideNicknames(text: string, nicknames: string[]): string {
+  return nicknames.reduce((hidden, nickname) => hidden.replaceAll(nickname, "당신"), text);
 }
 
 function describePart(message: StoredMessage, part: StoredPart): { speaker: string; kind: string } {
