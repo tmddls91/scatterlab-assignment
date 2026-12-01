@@ -296,8 +296,9 @@ window.fetch = async function (...args) {
 - `observe`는 비동기로 돌고 모든 예외를 잡는다. 실패하면 `{ type: "observe.error", reason }`만 보낸다.
 - JSON 응답(`room.seen`, `messages.page`, `message.updated`)은 `clone.json()`.
 - SSE(`message.completed`)는 **스트림 종료를 기다리지 않는다.** `clone.body.getReader()`로 읽으며 `core/sse.ts`로 `\n\n` 단위로 자르고, 각 줄의 `data:` 뒤를 JSON으로 읽어 `event === "CHAT_COMPLETE"`이면 그 객체를 보낸다. 실측에서 `clone().text()`가 끝나지 않는 경우가 있었다.
-- 보내기: `window.postMessage({ source: "zeta-recap", type, roomId, payload }, location.origin)`.
-- **준비 신호**: 콘텐츠 스크립트가 늦게 붙을 수 있으므로, 관찰자는 콘텐츠 스크립트가 보낸 `{ source: "zeta-recap-content", type: "ready" }`를 받기 전까지 이벤트를 최대 200개 버퍼에 쌓았다가 한 번에 보낸다.
+- 보내기: `window.postMessage({ source: "zeta-recap", type, roomId, requestedAt, payload }, location.origin)`. `requestedAt`은 fetch를 부른 시각이다(10.2의 병합 기준).
+- **준비 신호**: 콘텐츠 스크립트가 늦게 붙을 수 있으므로, 관찰자는 콘텐츠 스크립트가 보낸 `{ source: "zeta-recap-content", type: "ready" }`를 받기 전까지 이벤트를 최대 200개 버퍼에 쌓았다가 한 번에 보낸다. 가득 차면 가장 오래된 것을 버린다.
+- 두 스크립트 중 어느 쪽이 먼저 붙을지는 보장되지 않는다. 관찰자가 나중에 붙으면 `ready`를 놓치므로, 관찰자도 시작할 때 `{ source: "zeta-recap", type: "observer.ready" }`를 보내고 콘텐츠 스크립트는 이를 받으면 `ready`를 다시 보낸다.
 
 ### 9.3 콘텐츠 스크립트의 수신
 
@@ -314,6 +315,7 @@ type StoredPart = { speaker: string | null; position: "LEFT" | "RIGHT" | "NARRAT
 type StoredMessage = {
   id: string; sender: "USER" | "BOT"; parts: StoredPart[];
   candidateId: string | null; time: string; isIntro: boolean;
+  requestedAt: string;                       // 이 내용을 받아 온 요청을 보낸 시각
 };
 type RoomRecord = {
   roomId: string;
@@ -346,7 +348,7 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 
 ### 10.2 병합 규칙 — `core/store.ts`
 
-- `mergeMessages(record, incoming[])`: id 기준 upsert. 같은 id면 새 값으로 바꾼다(재생성). 순수 함수.
+- `mergeMessages(record, incoming[])`: id 기준 upsert. 같은 id면 `requestedAt`이 더 늦은 쪽을 남긴다(재생성). 응답이 도착한 순서가 아니라 요청을 보낸 순서가 기준이라, 먼저 보낸 요청의 응답이 늦게 도착해도 새 내용을 되돌리지 않는다. 순수 함수.
 - 같은 이벤트를 여러 번, 어떤 순서로 넣어도 결과가 같다. **이걸 테스트로 고정한다.**
 - 정렬은 `time` 오름차순, 같으면 id로. **id 순서를 쓰지 않는다**(나중 메시지의 숫자가 더 작다).
 - `room.seen`은 `plotName`, `characters`만 갱신한다.
