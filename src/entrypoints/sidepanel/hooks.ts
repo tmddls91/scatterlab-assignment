@@ -7,20 +7,29 @@ export function useActiveRoomId(): string | null {
 
   useEffect(() => {
     let unmounted = false;
+    let latestRequest = 0;
+
     const refresh = async () => {
+      latestRequest += 1;
+      const request = latestRequest;
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      // 탭을 빠르게 옮기면 조회가 겹친다. 먼저 보낸 조회가 늦게 끝나도 마지막 조회의 결과만 쓴다.
+      if (unmounted || request !== latestRequest) return;
       // tabs 권한이 없어 zeta가 아닌 탭은 url이 비어 온다. 그 경우도 대화방이 아닌 것으로 본다.
-      if (!unmounted) setRoomId(roomIdFromPageUrl(tab?.url ?? ""));
+      setRoomId(roomIdFromPageUrl(tab?.url ?? ""));
+    };
+
+    const onUpdated = (_tabId: number, _change: unknown, tab: { active: boolean }) => {
+      if (tab.active) void refresh();
     };
 
     void refresh();
-    // zeta에서 다른 사이트로 나가면 바뀐 url을 알려 주지 않으므로, url 변경만 고르지 않고 매번 다시 읽는다.
     browser.tabs.onActivated.addListener(refresh);
-    browser.tabs.onUpdated.addListener(refresh);
+    browser.tabs.onUpdated.addListener(onUpdated);
     return () => {
       unmounted = true;
       browser.tabs.onActivated.removeListener(refresh);
-      browser.tabs.onUpdated.removeListener(refresh);
+      browser.tabs.onUpdated.removeListener(onUpdated);
     };
   }, []);
 
@@ -31,21 +40,21 @@ type Stored<T> = { loading: boolean; value: T | undefined };
 
 // 저장소의 키 하나를 읽고, 바뀌면 다시 그리게 한다. 
 export function useStored<T>(key: string | null): Stored<T> {
-  const [stored, setStored] = useState<Stored<T>>({ loading: true, value: undefined });
+  // 값과 함께 어느 키에서 읽은 값인지를 기억
+  const [loaded, setLoaded] = useState<{ key: string; value: T | undefined } | null>(null);
 
   useEffect(() => {
-    setStored({ loading: key !== null, value: undefined });
     if (key === null) return;
 
     let unmounted = false;
     void browser.storage.local.get(key).then((items) => {
-      if (!unmounted) setStored({ loading: false, value: items[key] as T | undefined });
+      if (!unmounted) setLoaded({ key, value: items[key] as T | undefined });
     });
 
     const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
       const change = changes[key];
       if (area !== "local" || change === undefined) return;
-      setStored({ loading: false, value: change.newValue as T | undefined });
+      setLoaded({ key, value: change.newValue as T | undefined });
     };
     browser.storage.onChanged.addListener(onChanged);
     return () => {
@@ -54,5 +63,8 @@ export function useStored<T>(key: string | null): Stored<T> {
     };
   }, [key]);
 
-  return stored;
+  if (key === null) return { loading: false, value: undefined };
+  // 키가 바뀐 직후에는 이전 키의 값이 남아 있다. 그 값을 새 키의 값처럼 그리지 않도록 읽는 중으로 판단 
+  if (loaded?.key !== key) return { loading: true, value: undefined };
+  return { loading: false, value: loaded.value };
 }
