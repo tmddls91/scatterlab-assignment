@@ -23,6 +23,7 @@ export function buildCast(record: RoomRecord): CastMember[] {
 
   for (const message of sortedMessages(record)) {
     if (message.sender !== "BOT") continue;
+    // 도입부도 빼지 않는다. 도입부의 캐릭터 대사는 이야기에 실제로 나온 대사이기 때문 
     for (const part of message.parts) {
       if (part.position === "NARRATOR" || part.speaker === null) continue;
       const lines = linesByName.get(part.speaker) ?? [];

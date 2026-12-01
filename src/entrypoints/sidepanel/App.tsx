@@ -66,6 +66,8 @@ function RoomView({ record, recap }: TabProps) {
             key={tab.id}
             type="button"
             role="tab"
+            id={`tab-${tab.id}`}
+            aria-controls="panel-content"
             aria-selected={tab.id === selectedId}
             className="panel-tab"
             onClick={() => setSelectedId(tab.id)}
@@ -75,7 +77,12 @@ function RoomView({ record, recap }: TabProps) {
         ))}
       </div>
 
-      <section className="panel-content" role="tabpanel">
+      <section
+        id="panel-content"
+        className="panel-content"
+        role="tabpanel"
+        aria-labelledby={`tab-${selectedId}`}
+      >
         {selected?.render({ record, recap })}
       </section>
     </>
