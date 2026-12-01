@@ -23,10 +23,21 @@ export type RoomRecord = {
 
 export type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 
+// geminiKey와 aiConsent는 AI 리캡에서 추가 
+export type Settings = { geminiKey: string | null; aiConsent: boolean; recapAfterHours: number };
+
+export const DEFAULT_SETTINGS: Settings = { geminiKey: null, aiConsent: false, recapAfterHours: 6 };
+
 export const STATUS_KEY = "status";
+export const SETTINGS_KEY = "settings";
 
 export function roomKey(roomId: string): string {
   return `room:${roomId}`;
+}
+
+// 값은 카드를 닫을 때의 마지막 메시지 id
+export function dismissedKey(roomId: string): string {
+  return `dismissed:${roomId}`;
 }
 
 // 페이지 안 메시지 프로토콜 (MAIN world 관찰자 <-> 콘텐츠 스크립트)
