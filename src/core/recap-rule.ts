@@ -77,7 +77,8 @@ function findMyRecentActions(messages: StoredMessage[]): RuleRecap["myRecentActi
     }));
 }
 
-function isMyMessage(message: StoredMessage): boolean {
+// 플롯이 넣어 둔 도입부의 유저 대사는 내가 한 행동이 아님 
+export function isMyMessage(message: StoredMessage): boolean {
   return message.sender === "USER" && !message.isIntro;
 }
 

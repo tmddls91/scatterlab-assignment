@@ -1,5 +1,5 @@
-import { useState } from "react";
 import type { RuleRecap } from "@/core/recap-rule";
+import { Avatar } from "./Avatar";
 
 // 리캡 카드와 사이드패널이 함께 쓰는 리캡 본문
 export function RecapView({ recap }: { recap: RuleRecap }) {
@@ -40,19 +40,4 @@ export function RecapView({ recap }: { recap: RuleRecap }) {
       )}
     </div>
   );
-}
-
-// 이미지가 없거나 불러오지 못하면 이름 첫 글자를 보여준다.
-function Avatar({ name, imageUrl }: { name: string; imageUrl: string | null }) {
-  const [failed, setFailed] = useState(false);
-
-  if (imageUrl === null || failed) {
-    return (
-      <span className="recap-avatar" aria-hidden="true">
-        {Array.from(name)[0]}
-      </span>
-    );
-  }
-  // zeta가 응답에 담아 준 주소를 그대로 표시
-  return <img className="recap-avatar" src={imageUrl} alt="" onError={() => setFailed(true)} />;
 }

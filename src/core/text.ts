@@ -43,3 +43,16 @@ export function relativeTime(fromIso: string, now: Date): string {
   if (elapsed < DAY_MS) return formatter.format(-Math.floor(elapsed / HOUR_MS), "hour");
   return formatter.format(-Math.floor(elapsed / DAY_MS), "day");
 }
+
+// timeZone을 주지 않으면 브라우저의 시간대를 쓴다(테스트에서만 고정)
+export function formatDateTime(iso: string, timeZone?: string): string {
+  const formatter = new Intl.DateTimeFormat("ko", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  });
+  return formatter.format(new Date(iso));
+}

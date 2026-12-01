@@ -35,7 +35,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 - 별도 서버 없음. AI 리캡은 사용자가 옵션에 넣은 Gemini 키로 background에서만 호출한다.
 
 ## 구조 (자세한 건 DESIGN.md 8장)
-- src/core/ — UI 무관 순수 함수: urls, schema, sse, text, store, recap-rule, recap-ai, types. 테스트는 여기에 집중한다.
+- src/core/ — UI 무관 순수 함수: urls, schema, sse, text, store, recap-rule, panel, recap-ai, types. 테스트는 여기에 집중한다.
 - src/entrypoints/main-world.content.ts — MAIN world, document_start. fetch를 감싸 관찰만 한다. (WXT는 파일 이름이 `*.content.ts`여야 콘텐츠 스크립트로 등록한다. T3)
 - src/entrypoints/content/ — 이벤트 검증·저장(방별 쓰기 큐), 재입장 감지, 리캡 카드(Shadow DOM). SPA 이동은 wxt:locationchange.
 - src/entrypoints/background.ts — Gemini 호출, key:check, 설치 시 패널 동작 설정.

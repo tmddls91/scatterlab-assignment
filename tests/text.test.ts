@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { preview, relativeTime, splitSegments } from "../src/core/text";
+import { formatDateTime, preview, relativeTime, splitSegments } from "../src/core/text";
 
 describe("splitSegments", () => {
   it("*…*는 지문, 나머지는 대사로 나눈다", () => {
@@ -95,5 +95,15 @@ describe("relativeTime", () => {
 
   it("시계가 어긋나 미래 시각이 와도 '방금 전'이다", () => {
     expect(relativeTime(ago(-5 * MINUTE), now)).toBe("방금 전");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("'11. 30. 22:10' 모양으로 적는다", () => {
+    expect(formatDateTime("2026-11-30T13:10:00.000Z", "Asia/Seoul")).toBe("11. 30. 22:10");
+  });
+
+  it("자정 직후는 24시가 아니라 00시다", () => {
+    expect(formatDateTime("2026-11-30T15:05:00.000Z", "Asia/Seoul")).toBe("12. 1. 00:05");
   });
 });
