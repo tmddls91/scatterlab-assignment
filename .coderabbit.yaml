@@ -55,8 +55,8 @@ reviews:
         - 토큰·쿠키·localStorage·Authorization 헤더를 읽지 않는다
         - 메시지 id는 시간순이 아니다. 정렬은 시각으로 한다
         - zod 검증에 실패하면 그 이벤트를 버리고 수집을 멈춘다. 추측해서 고치지 않는다
-        - 저장 키마다 쓰는 곳은 하나다(room·dismissed·status: content / recap: background / settings: options)
-        - Gemini 키는 background와 options에서만 다룬다. 로그·오류 메시지에 넣지 않는다
+        - 저장 키마다 쓰는 곳은 하나다(room·dismissed·status: content / recap: background / settings·geminiKey: options)
+        - Gemini 키는 background와 options에서만 다룬다(저장 키 geminiKey). 콘텐츠 스크립트·패널·core가 이 키를 읽으면 지적한다. 로그·오류 메시지에 넣지 않는다
 
         [범위]
         - 런타임 의존성은 react, react-dom, zod뿐이다. 새 의존성 추가는 지적한다
