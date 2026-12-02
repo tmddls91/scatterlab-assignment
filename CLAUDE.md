@@ -62,7 +62,7 @@ TEXT가 아닌 contents(IMAGE 등)와, 목록에 섞인 USER·BOT이 아닌 메�
 - 메시지 id는 시간순이 아니다. 정렬은 messageTime으로 한다.
 - 저장은 메시지 id 기준 upsert. 같은 이벤트가 여러 번·역순으로 와도 결과가 같아야 한다.
 - 저장 키마다 쓰는 곳은 하나다(room·dismissed·status: content / recap: background / settings·geminiKey: options).
-- zod 검증에 실패하면 그 이벤트를 버리고 status를 halted로 기록한다. 추측해서 고치지 않는다.
+- zod 검증에 실패하면 그 이벤트를 버리고 그 방의 status(`status:{roomId}`)를 halted로 기록한다. 추측해서 고치지 않는다. 중단은 방 단위다. 다른 방의 수집과 표시는 건드리지 않는다(T7).
 - Gemini 키는 background와 options에서만 다룬다. 로그·에러 메시지·커밋에 절대 넣지 않는다. 키는 `settings`가 아니라 별도 저장 키 `geminiKey`에 둔다(콘텐츠 스크립트와 패널이 `settings`를 읽기 때문, T4).
 - AI 리캡 문장마다 refs(근거 번호)를 받고, 입력에 없는 ref를 단 문장은 버린다. 2줄 미만이 남으면 결정적 리캡을 유지한다.
 - Gemini로는 화자명과 본문만 보낸다. 닉네임·방 id·플롯 id는 보내지 않는다. 유저는 "나"로 적는다.

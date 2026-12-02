@@ -9,6 +9,7 @@ import {
   applyEvent,
   createWriteQueue,
   emptyRoom,
+  findMismatch,
   mergeMessages,
   sortedMessages,
   toStoredMessage,
@@ -244,6 +245,34 @@ describe("applyEvent", () => {
     expect(applyEvent(record, "room.seen", { id: "room-test-1" }, NOW)).toBeNull();
     expect(applyEvent(record, "message.completed", { event: "IN_PROGRESS" }, NOW)).toBeNull();
     expect(applyEvent(record, "message.updated", { message: null }, NOW)).toBeNull();
+  });
+});
+
+describe("findMismatch", () => {
+  it("어긋난 곳의 필드 경로를 돌려준다", () => {
+    expect(findMismatch("messages.page", { items: [] })).toBe("messages");
+    expect(findMismatch("room.seen", { id: "room-test-1", plot: { name: "등대의 밤" } })).toBe(
+      "plot.characters",
+    );
+    expect(findMismatch("message.updated", { message: { id: "MESSAGE-1" } })).toBe("message.sender");
+  });
+
+  it("목록에서는 몇 번째 메시지가 어긋났는지 알려준다", () => {
+    const broken = { id: "MESSAGE-1", sender: { type: "BOT" } };
+    const page = messagesPageSchema.parse(pagePayload);
+    expect(findMismatch("messages.page", { messages: [...page.messages, broken] })).toBe(
+      "messages.3",
+    );
+  });
+
+  it("응답의 값은 담지 않는다(경로만)", () => {
+    const secret = { message: { id: "MESSAGE-1", sender: { type: "비밀 닉네임" } } };
+    expect(findMismatch("message.updated", secret)).not.toContain("비밀");
+  });
+
+  it("어긋난 곳이 없으면 null이다", () => {
+    expect(findMismatch("messages.page", pagePayload)).toBeNull();
+    expect(findMismatch("room.seen", roomPayload)).toBeNull();
   });
 });
 

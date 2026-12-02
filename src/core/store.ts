@@ -99,7 +99,24 @@ export function applyEvent(
   }
 }
 
-export type Enqueue = (key: string, task: () => Promise<void>) => Promise<void>;
+const SCHEMA_BY_KIND = {
+  "room.seen": roomSchema,
+  "messages.page": messagesPageSchema,
+  "message.completed": chatCompleteSchema,
+  "message.updated": messageUpdatedSchema,
+};
+
+// 응답이 예상한 모양과 어디서 어긋났는지. 수집이 멈춘 이유를 화면 없이도 알 수 있게 status에 남긴다.
+export function findMismatch(kind: TargetKind, payload: unknown): string | null {
+  const result = SCHEMA_BY_KIND[kind].safeParse(payload);
+  if (result.success) return null;
+  const path = result.error.issues[0]?.path ?? [];
+  // 배열 안에서는 몇 번째 항목인지까지만 쓴다.
+  const firstIndex = path.findIndex((step) => typeof step === "number");
+  return (firstIndex === -1 ? path : path.slice(0, firstIndex + 1)).join(".");
+}
+
+export type Enqueue =(key: string, task: () => Promise<void>) => Promise<void>;
 
 // 키별 쓰기 큐. 읽기-병합-쓰기가 겹치면 뒤 작업이 앞 작업의 결과를 덮어쓰므로, 같은 키의 작업을 한 줄로 세운다.
 export function createWriteQueue(): Enqueue {

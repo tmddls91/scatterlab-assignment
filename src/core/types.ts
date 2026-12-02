@@ -57,7 +57,6 @@ export type RecapRecord =
     }
   | { cacheKey: string; source: "error"; code: AiErrorCode; createdAt: string };
 
-export const STATUS_KEY = "status";
 export const SETTINGS_KEY = "settings";
 // Gemini API 키 -> background와 options만 읽고 쓴다.
 export const GEMINI_KEY_KEY = "geminiKey";
@@ -69,6 +68,11 @@ export function roomKey(roomId: string): string {
 // 값은 카드를 닫을 때의 마지막 메시지 id
 export function dismissedKey(roomId: string): string {
   return `dismissed:${roomId}`;
+}
+
+// 수집 상태도 방마다 둔다. 한 방의 응답이 어긋나도 다른 방의 수집과 표시는 그대로여야 한다.
+export function statusKey(roomId: string): string {
+  return `status:${roomId}`;
 }
 
 export function recapKey(roomId: string): string {

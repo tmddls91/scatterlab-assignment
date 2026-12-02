@@ -311,7 +311,8 @@ window.fetch = async function (...args) {
 
 - `message` 이벤트에서 `event.source === window`이고 `data.source === "zeta-recap"`인 것만 받는다.
 - 페이지가 같은 모양의 가짜 메시지를 보낼 수도 있다. 영향은 이 브라우저의 로컬 데이터뿐이므로 zod 검증까지만 한다(설명서의 한계에 적는다).
-- zod 검증 실패 → 저장하지 않고 `status`를 `halted`로 기록(10장). 이후 같은 페이지에서는 수집을 멈춘다. 새로고침하면 다시 시도한다.
+- zod 검증 실패 → 저장하지 않고 그 방의 `status:{roomId}`를 `halted`로 기록(10장). 이후 같은 페이지에서는 **그 방의** 수집을 멈춘다. 다른 방은 계속 수집한다. 새로고침하면 다시 시도한다(T7).
+- `reason`에는 어긋난 응답 종류와 필드 경로를 남긴다. 예: `messages.page: messages.0`. 경로는 필드 이름과 순번뿐이고 응답의 값은 담지 않는다. 배열 안에서는 몇 번째 항목인지까지만 쓴다(`core/store.ts`의 `findMismatch`).
 
 ## 10. 저장
 
@@ -350,7 +351,7 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 | `dismissed:{roomId}` | 닫을 때의 마지막 메시지 id | content |
 | `settings` | `Settings` (기본 `{ false, false, 6 }`) | options |
 | `geminiKey` | Gemini API 키 문자열. background와 options만 읽는다. 콘텐츠 스크립트와 패널은 `settings`만 읽는다 | options |
-| `status` | `CollectStatus` | content |
+| `status:{roomId}` | `CollectStatus`. 방마다 하나. 그 방에서 처음 저장에 성공하면 `ok`, 응답이 어긋나면 `halted` | content |
 
 키마다 쓰는 곳이 하나다. 그래서 서로 덮어쓸 일이 없다.
 
@@ -477,10 +478,10 @@ type RuleRecap = {
 
 **현재 방 추적**
 - 열릴 때 `tabs.query({ active: true, currentWindow: true })`로 URL을 읽고 `/[a-z]{2}/rooms/{roomId}`에서 roomId를 뽑는다.
-- `tabs.onActivated`, `tabs.onUpdated`(url 변경)에 다시 읽는다. `storage.onChanged`로 `room:`·`recap:`·`status` 변경을 받아 다시 그린다.
+- `tabs.onActivated`, `tabs.onUpdated`(url 변경)에 다시 읽는다. `storage.onChanged`로 지금 보는 방의 `room:`·`recap:`·`status:` 변경을 받아 다시 그린다.
 
 **머리**
-- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 수집 상태가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요."
+- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 지금 보는 방의 수집 상태(`status:{roomId}`)가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요."
 
 **탭: 지난 이야기**
 - 카드와 같은 `RecapView` 컴포넌트(`src/ui/`)를 쓴다.
@@ -511,7 +512,7 @@ type RuleRecap = {
 | Gemini API 키 | 비밀번호 입력란 + "확인" 버튼. 누르면 입력한 키로 `key:check`를 보내고, 확인에 성공했을 때만 `geminiKey`에 저장한다(입력란을 비우고 누르면 키를 지운다). 결과: "키가 확인됐어요" / "키를 확인하지 못했어요". 그 아래 한 줄: "키가 유효한지만 확인해요. 결제·사용량 상태는 확인하지 않아요." 키 발급 방법 한 줄과 Google AI Studio 링크 |
 | AI 리캡 사용 동의 | 체크박스, 기본 꺼짐. 설명: "최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임은 "당신"으로 바꿔 보내고(한 글자 닉네임은 본문에서 가려내지 못해요) 방 정보는 보내지 않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고 사람이 검토할 수 있어요." |
 | 리캡 기준 시간 | 선택: 1 · 3 · 6 · 12 · 24시간 (기본 6) |
-| 저장된 데이터 | "이 브라우저에 저장된 이야기 모두 지우기" + 확인. `room:*`, `recap:*`, `dismissed:*`, `status`를 지운다(설정은 남긴다) |
+| 저장된 데이터 | "이 브라우저에 저장된 이야기 모두 지우기" + 확인. `room:*`, `recap:*`, `dismissed:*`, `status:*`를 지운다(설정은 남긴다) |
 
 - 키가 있고 동의했을 때만 AI가 켜진다는 것을 위쪽에 한 줄로 적는다: "AI 리캡: 켜짐 / 꺼짐".
 
