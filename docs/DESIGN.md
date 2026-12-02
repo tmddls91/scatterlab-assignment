@@ -451,7 +451,8 @@ type RuleRecap = {
 
 ### 12.1 리캡 카드 (zeta 페이지 위)
 
-- WXT `createShadowRootUi`로 Shadow DOM 안에 React로 그린다. 위치는 `position: fixed; top: 72px; right: 24px; width: 360px`. zeta 레이아웃 요소에 기대지 않는다.
+- WXT `createShadowRootUi`로 Shadow DOM 안에 React로 그린다. 위치는 `position: fixed; top: 72px; right: 16px; width: 320px`. zeta 레이아웃 요소에 기대지 않는다.
+- 알려진 한계: 창이 좁으면 카드가 채팅 본문의 오른쪽 끝을 조금 덮는다(처음 값 360px·24px일 때 창 너비 1,080px에서 약 80px. 320px·16px로 줄여 겹침을 줄였다). 채팅 열은 다른 출처 iframe 안이라 위치를 읽어 피할 수 없고, 실측한 숫자를 박아 두면 zeta 레이아웃이 바뀔 때 틀어진다. 카드는 읽고 닫는 것이고 입력창은 가리지 않으므로 감수한다.
 - 띄우는 때: 11.3. 닫히는 때: "닫기", Esc, 다른 방·다른 페이지로 이동(`wxt:locationchange`).
 - 닫으면 `dismissed:{roomId}`에 마지막 메시지 id를 쓴다.
 
@@ -551,7 +552,7 @@ type RuleRecap = {
 
 ### 배치
 
-- 카드: 너비 360px, 안쪽 여백 16px, 묶음 사이 12px, 그림자 하나(옅게), 1px 테두리.
+- 카드: 너비 320px, 안쪽 여백 16px, 묶음 사이 12px, 그림자 하나(옅게), 1px 테두리.
 - 패널: 위에 머리, 그 아래 탭 3개(글자 탭, 선택된 탭은 보라 밑줄), 나머지 스크롤.
 - 옵션: 가운데 정렬 최대 너비 560px, 항목마다 라벨 위·설명 아래.
 
