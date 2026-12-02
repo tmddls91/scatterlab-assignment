@@ -1,5 +1,5 @@
 import { sortedMessages } from "./store";
-import { preview, splitSegments } from "./text";
+import { preview, splitSegments, withoutNarrationMarks } from "./text";
 import type { RoomRecord, Settings, StoredMessage } from "./types";
 
 const CAST_LOOKBACK_MESSAGES = 10;
@@ -73,7 +73,11 @@ function findMyRecentActions(messages: StoredMessage[]): RuleRecap["myRecentActi
     .reverse()
     .map((message) => ({
       time: message.time,
-      text: preview(message.parts.map((part) => part.text).join(" "), ACTION_MAX_LENGTH),
+      // 내 지문은 곧 내 행동이라 내용은 두고 * 표시만 뗀다.
+      text: preview(
+        message.parts.map((part) => withoutNarrationMarks(part.text)).join(" "),
+        ACTION_MAX_LENGTH,
+      ),
     }));
 }
 

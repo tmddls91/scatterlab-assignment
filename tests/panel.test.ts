@@ -59,7 +59,24 @@ describe("buildCast", () => {
   it("마지막 등장 시각과 마지막 대사를 담는다", () => {
     const hayoon = buildCast(record)[0];
     expect(hayoon?.lastSeenAt).toBe(minute(5));
-    expect(hayoon?.lastLine).toBe("*고개를 든다.* 언제?");
+    // 지문(*…*)은 대사가 아니므로 제거 
+    expect(hayoon?.lastLine).toBe("언제?");
+  });
+
+  it("지문뿐인 조각은 대사로 세지 않고, 마지막 대사도 되지 않는다", () => {
+    const acting = room([
+      bot("m1", minute(0), [part("하윤", "어서 와.")]),
+      bot("m2", minute(1), [part("하윤", "*말없이 등불을 닦는다.*")]),
+    ]);
+    const hayoon = buildCast(acting)[0];
+    expect(hayoon?.lineCount).toBe(1);
+    expect(hayoon?.lastLine).toBe("어서 와.");
+    expect(hayoon?.lastSeenAt).toBe(minute(0));
+  });
+
+  it("최근 대사에도 지문과 * 기호가 나오지 않는다", () => {
+    const mixed = room([bot("m1", minute(0), [part("하윤", "*웃으며* 왔구나. *손을 흔든다*")])]);
+    expect(buildCast(mixed)[0]?.recentLines).toEqual([{ time: minute(0), text: "왔구나." }]);
   });
 
   it("마지막 대사는 60자에서 자른다", () => {

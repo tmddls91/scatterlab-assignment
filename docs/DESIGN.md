@@ -369,6 +369,7 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 ### 11.1 대사/지문 분리 — `core/text.ts`
 
 - `splitSegments(text)`: `*…*`는 지문, 나머지는 대사. `[{ kind: "narration" | "dialogue", text }]`, 앞뒤 공백 제거, 빈 조각 제외.
+- `dialogueOnly(text)`: 대사 조각만 이어 붙인다(인물 탭). `withoutNarrationMarks(text)`: `*` 표시만 떼고 내용은 남긴다(내가 한 최근 행동. 내 지문은 곧 내 행동이다).
 - `preview(text, max)`: 줄바꿈을 공백으로, `max`자에서 자르고 `…`.
 
 ### 11.2 결정적 리캡 — `core/recap-rule.ts`
@@ -378,7 +379,7 @@ type RuleRecap = {
   lastPlayedAt: string;                         // 마지막 메시지 time
   presentCast: { name: string; imageUrl: string | null }[]; // 최근 10개 메시지의 BOT 화자, 최근순, 최대 5, 내레이터 제외
   lastScene: { speaker: string | null; text: string } | null; // 마지막 BOT 메시지의 마지막 지문(없으면 마지막 대사), 120자
-  myRecentActions: { time: string; text: string }[];          // isIntro=false인 USER 메시지 최근 3개, 80자
+  myRecentActions: { time: string; text: string }[];          // isIntro=false인 USER 메시지 최근 3개, 최신순, 80자. 지문 표시(*)는 떼고 내용은 남긴다
 };
 ```
 - 인물 이미지는 `characters`에서 이름으로 찾는다. 없으면 `null`(화면에서 이니셜).
@@ -491,7 +492,7 @@ type RuleRecap = {
 - AI 리캡이 아직 없으면 결정적 리캡을 바로 보여준다. 채점자는 6시간을 기다리지 않고 여기서 확인한다.
 
 **탭: 인물**
-- BOT 메시지의 화자(내레이터 제외)를 대사 횟수 많은 순으로.
+- BOT 메시지의 화자(내레이터 제외)를 대사 횟수 많은 순으로. 대사만 센다: 조각에서 지문(`*…*`)은 빼고, 지문뿐인 조각은 횟수에도 마지막 대사에도 넣지 않는다. 그래서 대사 없이 행동만 한 인물은 이 탭에 나오지 않는다.
 - 한 줄: 이미지(없으면 이름 첫 글자 원) · 이름 · "대사 12회" · 마지막 등장 "3분 전" · 마지막 대사 60자.
 - 누르면 그 인물의 최근 대사 5개를 펼친다(시간순, 각 120자).
 
