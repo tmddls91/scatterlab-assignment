@@ -35,7 +35,8 @@ export function useAiRecap(roomId: string, enabled: boolean) {
         const response: RecapResponse | undefined = await browser.runtime.sendMessage(message);
         if (response?.ok === false) setFailedCode(response.code);
       } catch {
-        // background가 응답하지 못한 경우. 저장된 결과가 없으면 결정적 리캡만 보인다.
+        // background가 응답하지 못한 경우 조용히 넘기지 않고 실패로 보여준다.
+        setFailedCode("NETWORK");
       } finally {
         setRequesting(false);
       }

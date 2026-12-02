@@ -31,9 +31,7 @@ export function dialogueOnly(text: string): string {
 
 // 지문 표시(*…*)만 떼고 내용은 남긴다.
 export function withoutNarrationMarks(text: string): string {
-  return splitSegments(text)
-    .map((segment) => segment.text)
-    .join(" ");
+  return text.replace(NARRATION, "$1");
 }
 
 export function preview(text: string, max: number): string {

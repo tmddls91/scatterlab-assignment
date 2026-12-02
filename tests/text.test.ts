@@ -79,6 +79,11 @@ describe("withoutNarrationMarks", () => {
     );
   });
 
+  it("표시를 뗀 자리에 공백을 끼워 넣지 않는다", () => {
+    expect(withoutNarrationMarks("*고개를 끄덕인다*.")).toBe("고개를 끄덕인다.");
+    expect(withoutNarrationMarks("좋아요.*웃는다*")).toBe("좋아요.웃는다");
+  });
+
   it("짝이 없는 *는 건드리지 않는다", () => {
     expect(withoutNarrationMarks("별점은 * 하나.")).toBe("별점은 * 하나.");
   });
