@@ -20,6 +20,8 @@
   color: var(--text);
   font-family: var(--font);
   font-size: var(--text-md);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .card-header {
