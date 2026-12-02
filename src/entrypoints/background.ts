@@ -69,7 +69,8 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
   const record = stored[roomKey(roomId)] as RoomRecord | undefined;
   const prompt = record ? buildPrompt(record) : null;
   const cacheKey = record ? cacheKeyOf(record) : null;
-  if (prompt === null || cacheKey === null) return { ok: false, code: "INVALID_OUTPUT" };
+  // 요약할 기록이 없거나, 내 메시지가 없어 닉네임을 가릴 수 없는 방. Gemini를 부르지 않는다.
+  if (prompt === null || cacheKey === null) return { ok: false, code: "NO_STORY" };
 
   // 같은 상태의 방으로 이미 만든 리캡이 있으면 다시 부르지 않는다. 실패한 결과는 재사용하지 않고 다시 시도
   const cached = stored[recapKey(roomId)] as RecapRecord | undefined;

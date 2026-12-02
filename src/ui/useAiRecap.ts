@@ -22,17 +22,18 @@ export type AiView =
 export function useAiRecap(roomId: string, enabled: boolean) {
   const stored = useStored<RecapRecord>(recapKey(roomId));
   const [requesting, setRequesting] = useState(false);
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  // 방금 한 요청이 실패했으면 그 이유 반환 
+  const [failedCode, setFailedCode] = useState<AiErrorCode | null>(null);
 
   const request = useCallback(
     async (force: boolean) => {
       setRequesting(true);
-      setRefreshFailed(false);
+      setFailedCode(null);
       try {
         const message: RecapRequest = { type: "recap:ai", roomId, force };
         // 리캡은 응답이 아니라 저장소(recap:{roomId})의 변화로 받는다. (실패 여부만 응답으로)
         const response: RecapResponse | undefined = await browser.runtime.sendMessage(message);
-        if (response?.ok === false) setRefreshFailed(true);
+        if (response?.ok === false) setFailedCode(response.code);
       } catch {
         // background가 응답하지 못한 경우. 저장된 결과가 없으면 결정적 리캡만 보인다.
       } finally {
@@ -42,18 +43,23 @@ export function useAiRecap(roomId: string, enabled: boolean) {
     [roomId],
   );
 
-  return { view: toView(enabled, requesting, refreshFailed, stored.value), request };
+  return { view: toView(enabled, requesting, failedCode, stored.value), request };
 }
 
 function toView(
   enabled: boolean,
   requesting: boolean,
-  refreshFailed: boolean,
+  failedCode: AiErrorCode | null,
   record: RecapRecord | undefined,
 ): AiView {
   if (!enabled) return { state: "off" };
   if (requesting) return { state: "loading" };
-  if (record === undefined) return { state: "none" };
-  if (record.source === "ai") return { state: "ready", recap: record, refreshFailed };
+  if (record === undefined) {
+    // 저장된 것이 없는데 요청이 실패했으면, 이유를 보여준다.
+    return failedCode === null ? { state: "none" } : { state: "error", code: failedCode };
+  }
+  if (record.source === "ai") {
+    return { state: "ready", recap: record, refreshFailed: failedCode !== null };
+  }
   return { state: "error", code: record.code };
 }

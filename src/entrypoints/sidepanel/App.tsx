@@ -109,7 +109,7 @@ function RecapTab({ record, recap }: TabProps) {
   return (
     <>
       <RecapView recap={recap} ai={ai.view} />
-      {aiEnabled ? (
+      {settings.loading ? null : aiEnabled ? (
         <p className="panel-hint">
           <button
             type="button"

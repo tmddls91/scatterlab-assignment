@@ -38,6 +38,7 @@ export function isAiEnabled(settings: Settings): boolean {
 
 export type AiErrorCode =
   | "NO_KEY"
+  | "NO_STORY"
   | "INVALID_KEY"
   | "ACCESS_DENIED"
   | "RATE_LIMITED"
