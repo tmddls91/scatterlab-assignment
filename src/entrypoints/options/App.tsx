@@ -136,6 +136,9 @@ export function App() {
           {keyMessage}
         </p>
         <p className="options-help">
+          키가 유효한지만 확인해요. 결제·사용량 상태는 확인하지 않아요.
+        </p>
+        <p className="options-help">
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
             Google AI Studio
           </a>

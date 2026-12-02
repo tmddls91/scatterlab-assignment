@@ -1,30 +1,17 @@
-import {
-  buildGeminiRequest,
-  buildPrompt,
-  cacheKeyOf,
-  errorCodeFor,
-  GEMINI_MODEL,
-  readGeminiText,
-  validateAiRecap,
-  type AiPrompt,
-  type ValidAiRecap,
-} from "@/core/recap-ai";
+import { callGemini, GEMINI_MODELS_URL, REQUEST_TIMEOUT_MS } from "@/core/gemini";
+import { buildPrompt, cacheKeyOf } from "@/core/recap-ai";
 import {
   DEFAULT_SETTINGS,
   GEMINI_KEY_KEY,
   recapKey,
   roomKey,
   SETTINGS_KEY,
-  type AiErrorCode,
   type KeyCheckResponse,
   type RecapRecord,
   type RecapResponse,
   type RoomRecord,
   type Settings,
 } from "@/core/types";
-
-const GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 30_000;
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => {
@@ -103,29 +90,6 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
   const made: RecapRecord = { cacheKey, source: "ai", ...result, createdAt };
   await browser.storage.local.set({ [recapKey(roomId)]: made });
   return { ok: true };
-}
-
-// 성공하면 검증을 통과한 리캡을, 실패하면 오류 종류 반환 
-async function callGemini(apiKey: string, prompt: AiPrompt): Promise<ValidAiRecap | AiErrorCode> {
-  let response: Response;
-  try {
-    response = await fetch(`${GEMINI_MODELS_URL}/${GEMINI_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify(buildGeminiRequest(prompt)),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    return "NETWORK";
-  }
-  if (!response.ok) {
-    return errorCodeFor(response.status, await response.text().catch(() => ""));
-  }
-
-  const body: unknown = await response.json().catch(() => null);
-  const text = readGeminiText(body);
-  const recap = text === null ? null : validateAiRecap(text, prompt);
-  return recap ?? "INVALID_OUTPUT";
 }
 
 // 받은 키로 모델 목록을 불러 본다. 200이면 키가 살아 있는 것이다. 키는 여기서 저장하지 않는다.

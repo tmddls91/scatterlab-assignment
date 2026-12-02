@@ -6,7 +6,9 @@ import type { AiRecap, AiView } from "./useAiRecap";
 const ERROR_TEXT: Record<AiErrorCode, string | null> = {
   NO_KEY: null,
   INVALID_KEY: "AI 키를 확인해 주세요",
+  ACCESS_DENIED: "AI 키의 권한이나 결제 상태를 확인해 주세요",
   RATE_LIMITED: "AI 사용 한도에 걸려 기본 리캡을 보여줘요",
+  UNAVAILABLE: "AI 서버가 혼잡해요. 잠시 후 다시 시도해 주세요",
   INVALID_OUTPUT: "AI 요약이 근거를 충분히 대지 못해 기본 리캡을 보여줘요",
   NETWORK: "AI 리캡을 불러오지 못했어요",
 };

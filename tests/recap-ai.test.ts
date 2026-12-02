@@ -278,9 +278,13 @@ describe("readGeminiText", () => {
 });
 
 describe("errorCodeFor", () => {
-  it("401·403은 키 오류다", () => {
+  it("401은 키 오류다", () => {
     expect(errorCodeFor(401, "")).toBe("INVALID_KEY");
-    expect(errorCodeFor(403, "")).toBe("INVALID_KEY");
+  });
+
+  it("402·403은 키는 맞지만 쓸 수 없는 상태다(크레딧 소진, 결제 미연결, 키 사용 제한)", () => {
+    expect(errorCodeFor(402, '{"error":{"status":"RESOURCE_EXHAUSTED"}}')).toBe("ACCESS_DENIED");
+    expect(errorCodeFor(403, '{"error":{"status":"PERMISSION_DENIED"}}')).toBe("ACCESS_DENIED");
   });
 
   it("400은 본문이 키 문제를 말할 때만 키 오류다", () => {
@@ -293,8 +297,12 @@ describe("errorCodeFor", () => {
     expect(errorCodeFor(429, "")).toBe("RATE_LIMITED");
   });
 
+  it("500번대는 Gemini 쪽의 일시적인 문제다", () => {
+    expect(errorCodeFor(500, "")).toBe("UNAVAILABLE");
+    expect(errorCodeFor(503, '{"error":{"status":"UNAVAILABLE"}}')).toBe("UNAVAILABLE");
+  });
+
   it("그 밖은 NETWORK다", () => {
-    expect(errorCodeFor(500, "")).toBe("NETWORK");
-    expect(errorCodeFor(503, "")).toBe("NETWORK");
+    expect(errorCodeFor(404, "")).toBe("NETWORK");
   });
 });

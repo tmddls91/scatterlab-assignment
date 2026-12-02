@@ -36,7 +36,14 @@ export function isAiEnabled(settings: Settings): boolean {
   return settings.hasGeminiKey && settings.aiConsent;
 }
 
-export type AiErrorCode = "NO_KEY" | "INVALID_KEY" | "RATE_LIMITED" | "INVALID_OUTPUT" | "NETWORK";
+export type AiErrorCode =
+  | "NO_KEY"
+  | "INVALID_KEY"
+  | "ACCESS_DENIED"
+  | "RATE_LIMITED"
+  | "UNAVAILABLE"
+  | "INVALID_OUTPUT"
+  | "NETWORK";
 
 // AI 리캡의 결과 -> 성공이든 실패든 어느 시점의 방을 보고 만든 것인지 함께 남긴다.
 export type RecapRecord =
