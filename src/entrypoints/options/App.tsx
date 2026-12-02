@@ -20,14 +20,28 @@ export function App() {
   const [keyMessage, setKeyMessage] = useState("");
   const [saveError, setSaveError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    void browser.storage.local.get([SETTINGS_KEY, GEMINI_KEY_KEY]).then((stored) => {
-      setSettings({ ...DEFAULT_SETTINGS, ...(stored[SETTINGS_KEY] as Partial<Settings>) });
-      setApiKey((stored[GEMINI_KEY_KEY] as string | undefined) ?? "");
-    });
+    browser.storage.local
+      .get([SETTINGS_KEY, GEMINI_KEY_KEY])
+      .then((stored) => {
+        setSettings({ ...DEFAULT_SETTINGS, ...(stored[SETTINGS_KEY] as Partial<Settings>) });
+        setApiKey((stored[GEMINI_KEY_KEY] as string | undefined) ?? "");
+      })
+      .catch(() => setLoadFailed(true));
   }, []);
 
+  if (loadFailed) {
+    return (
+      <main className="options">
+        <p className="options-error" role="alert">
+          설정을 불러오지 못했어요. 페이지를 새로고침해 주세요
+        </p>
+      </main>
+    );
+  }
+  // 저장소를 읽는 잠깐 동안에는 기본값이 비치지 않게 아무것도 그리지 않는다.
   if (settings === null) return null;
 
   // 설정은 이 화면에서만 쓴다. 바꿀 항목만 받아 저장소의 최신 값에 합친다.
@@ -84,12 +98,16 @@ export function App() {
   async function clearStories() {
     if (!window.confirm("이 브라우저에 저장된 이야기를 모두 지울까요? 설정은 남아요.")) return;
 
-    const everything = await browser.storage.local.get(null);
-    const storyKeys = Object.keys(everything).filter((key) =>
-      STORY_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)),
-    );
-    await browser.storage.local.remove(storyKeys);
-    setDataMessage("저장된 이야기를 모두 지웠어요");
+    try {
+      const everything = await browser.storage.local.get(null);
+      const storyKeys = Object.keys(everything).filter((key) =>
+        STORY_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)),
+      );
+      await browser.storage.local.remove(storyKeys);
+      setDataMessage("저장된 이야기를 모두 지웠어요");
+    } catch {
+      setDataMessage("이야기를 지우지 못했어요. 다시 시도해 주세요");
+    }
   }
 
   return (
