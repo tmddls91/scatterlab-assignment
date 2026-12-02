@@ -35,10 +35,10 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 - 별도 서버 없음. AI 리캡은 사용자가 옵션에 넣은 Gemini 키로 background에서만 호출한다.
 
 ## 구조 (자세한 건 DESIGN.md 8장)
-- src/core/ — UI 무관 순수 함수: urls, schema, sse, text, store, recap-rule, panel, recap-ai, types. 테스트는 여기에 집중한다.
+- src/core/ — UI 무관 순수 함수: urls, schema, sse, text, store, recap-rule, panel, recap-ai, types. 테스트는 여기에 집중한다. gemini.ts만 예외로 fetch를 부른다(Gemini 호출과 재시도, background만 사용, 테스트는 fetch를 모킹).
 - src/entrypoints/main-world.content.ts — MAIN world, document_start. fetch를 감싸 관찰만 한다. (WXT는 파일 이름이 `*.content.ts`여야 콘텐츠 스크립트로 등록한다. T3)
 - src/entrypoints/content/ — 이벤트 검증·저장(방별 쓰기 큐), 재입장 감지, 리캡 카드(Shadow DOM). SPA 이동은 wxt:locationchange.
-- src/entrypoints/background.ts — Gemini 호출, key:check, 설치 시 패널 동작 설정.
+- src/entrypoints/background.ts — Gemini 호출(core/gemini.ts), key:check, 설치 시 패널 동작 설정.
 - src/entrypoints/sidepanel/ — 활성 탭 URL(/[a-z]{2}/rooms/{id})로 현재 방 추적, 탭 3개, 상태 화면.
 - src/entrypoints/options/ — 키 입력·확인, AI 동의(기본 꺼짐), 리캡 기준 시간, 로컬 데이터 지우기.
 - src/ui/ — 카드와 패널이 함께 쓰는 React 조각(RecapView 등).
@@ -52,6 +52,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 판별은 stream을 4번보다 먼저 한다.
 메시지: { id, sender:{type: USER|BOT}, contents:[{ type, speakerName, position: LEFT|RIGHT|NARRATOR, text }], candidateId, messageTime, isIntro }
 지문은 text 안에서 *...* 로 감싸져 있다. contents.type은 "TEXT"만 저장한다.
+TEXT가 아닌 contents(IMAGE 등)와, 목록에 섞인 USER·BOT이 아닌 메시지(SYSTEM)는 종류만 확인하고 저장하지 않는다(T5). 아는 종류의 모양이 어긋나면 지금처럼 멈춘다.
 
 ## 절대 지킬 불변식
 - zeta API(api.zeta-ai.io)로 요청을 새로 보내지 않는다. 관찰만 한다. 캐릭터 이미지는 zeta가 응답에 담아 준 주소를 `<img>`로 그대로 표시한다(토큰 없이, zeta 화면이 이미 하는 것과 같은 요청).
@@ -61,7 +62,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 - 메시지 id는 시간순이 아니다. 정렬은 messageTime으로 한다.
 - 저장은 메시지 id 기준 upsert. 같은 이벤트가 여러 번·역순으로 와도 결과가 같아야 한다.
 - 저장 키마다 쓰는 곳은 하나다(room·dismissed·status: content / recap: background / settings·geminiKey: options).
-- zod 검증에 실패하면 그 이벤트를 버리고 status를 halted로 기록한다. 추측해서 고치지 않는다.
+- zod 검증에 실패하면 그 이벤트를 버리고 그 방의 status(`status:{roomId}`)를 halted로 기록한다. 추측해서 고치지 않는다. 중단은 방 단위다. 다른 방의 수집과 표시는 건드리지 않는다(T7).
 - Gemini 키는 background와 options에서만 다룬다. 로그·에러 메시지·커밋에 절대 넣지 않는다. 키는 `settings`가 아니라 별도 저장 키 `geminiKey`에 둔다(콘텐츠 스크립트와 패널이 `settings`를 읽기 때문, T4).
 - AI 리캡 문장마다 refs(근거 번호)를 받고, 입력에 없는 ref를 단 문장은 버린다. 2줄 미만이 남으면 결정적 리캡을 유지한다.
 - Gemini로는 화자명과 본문만 보낸다. 닉네임·방 id·플롯 id는 보내지 않는다. 유저는 "나"로 적는다.

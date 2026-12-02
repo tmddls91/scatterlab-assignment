@@ -5,7 +5,7 @@ import {
   isAiEnabled,
   roomKey,
   SETTINGS_KEY,
-  STATUS_KEY,
+  statusKey,
   type CollectStatus,
   type RoomRecord,
   type Settings,
@@ -29,7 +29,8 @@ const TABS: { id: string; label: string; render: (props: TabProps) => ReactNode 
 export function App() {
   const roomId = useActiveRoomId();
   const room = useStored<RoomRecord>(roomId === null ? null : roomKey(roomId));
-  const status = useStored<CollectStatus>(STATUS_KEY);
+  // 지금 보는 방의 수집 상태만 본다.
+  const status = useStored<CollectStatus>(roomId === null ? null : statusKey(roomId));
 
   if (roomId === null) {
     return <p className="panel-notice">zeta 대화방을 열면 이야기가 여기에 모여요</p>;
@@ -108,7 +109,7 @@ function RecapTab({ record, recap }: TabProps) {
   return (
     <>
       <RecapView recap={recap} ai={ai.view} />
-      {aiEnabled ? (
+      {settings.loading ? null : aiEnabled ? (
         <p className="panel-hint">
           <button
             type="button"

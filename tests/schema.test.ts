@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chatCompleteSchema,
+  isChatMessage,
   messageSchema,
   messagesPageSchema,
   messageUpdatedSchema,
@@ -29,7 +30,13 @@ describe("픽스처 통과", () => {
   it("messages-page.json", () => {
     const page = messagesPageSchema.parse(readJsonFixture("messages-page.json"));
     expect(page.messages).toHaveLength(3);
-    expect(page.messages[2]?.contents).toHaveLength(3);
+    expect(page.messages.filter(isChatMessage)[2]?.contents).toHaveLength(3);
+  });
+
+  it("messages-page-image-intro.json (시스템이 보낸 이미지 도입부가 섞인 목록)", () => {
+    const page = messagesPageSchema.safeParse(readJsonFixture("messages-page-image-intro.json"));
+    expect(page.success).toBe(true);
+    expect(page.data?.messages).toHaveLength(4);
   });
 
   it("put-message.json", () => {
@@ -81,6 +88,31 @@ describe("messageSchema", () => {
     expect(messageSchema.safeParse(input).success).toBe(false);
   });
 
+  it("TEXT가 아닌 contents는 type만 있으면 통과한다", () => {
+    const image = { type: "IMAGE", id: "IMAGE-1", url: "https://example.com/a.png", aspectRatio: 1.5 };
+    const input = { ...validMessage(), contents: [image] };
+    expect(messageSchema.safeParse(input).success).toBe(true);
+  });
+
+  it("TEXT인 contents는 필드가 하나라도 없으면 실패한다", () => {
+    for (const field of ["speakerName", "position", "text"]) {
+      const content: Record<string, unknown> = {
+        type: "TEXT",
+        speakerName: "하윤",
+        position: "LEFT",
+        text: "안녕.",
+      };
+      delete content[field];
+      const input = { ...validMessage(), contents: [content] };
+      expect(messageSchema.safeParse(input).success, field).toBe(false);
+    }
+  });
+
+  it("type이 없는 contents는 실패한다", () => {
+    const input = { ...validMessage(), contents: [{ url: "https://example.com/a.png" }] };
+    expect(messageSchema.safeParse(input).success).toBe(false);
+  });
+
   it("날짜로 읽을 수 없는 messageTime은 실패한다", () => {
     const input = { ...validMessage(), messageTime: "어제" };
     expect(messageSchema.safeParse(input).success).toBe(false);
@@ -92,6 +124,22 @@ describe("응답 스키마", () => {
     const broken = { ...validMessage(), id: undefined };
     const page = { messages: [validMessage(), broken], nextCursor: null, prevCursor: null };
     expect(messagesPageSchema.safeParse(page).success).toBe(false);
+  });
+
+  it("목록에서는 유저·캐릭터가 아닌 메시지를 sender type만 보고 통과시킨다", () => {
+    const system = { sender: { type: "SYSTEM" }, contents: [{ type: "IMAGE" }], isIntro: true };
+    const page = { messages: [system, validMessage()] };
+    expect(messagesPageSchema.safeParse(page).success).toBe(true);
+  });
+
+  it("유저·캐릭터 메시지는 목록에서도 모양이 어긋나면 실패한다", () => {
+    const noText = { ...validMessage(), contents: [{ type: "TEXT", speakerName: "하윤", position: "LEFT" }] };
+    expect(messagesPageSchema.safeParse({ messages: [validMessage(), noText] }).success).toBe(false);
+  });
+
+  it("전송 완료와 재생성 응답은 유저·캐릭터 메시지만 받는다", () => {
+    const system = { ...validMessage(), sender: { type: "SYSTEM" } };
+    expect(messageUpdatedSchema.safeParse({ message: system }).success).toBe(false);
   });
 
   it("plot이 없는 방 응답은 실패한다", () => {

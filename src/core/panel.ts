@@ -1,6 +1,6 @@
 import { isMyMessage } from "./recap-rule";
 import { sortedMessages } from "./store";
-import { preview } from "./text";
+import { dialogueOnly, preview } from "./text";
 import type { RoomRecord } from "./types";
 
 const LAST_LINE_MAX_LENGTH = 60;
@@ -26,8 +26,11 @@ export function buildCast(record: RoomRecord): CastMember[] {
     // 도입부도 빼지 않는다. 도입부의 캐릭터 대사는 이야기에 실제로 나온 대사이기 때문 
     for (const part of message.parts) {
       if (part.position === "NARRATOR" || part.speaker === null) continue;
+      // 인물 탭은 "대사"를 센다. 지문(*…*)은 빼고, 지문뿐인 조각은 세지 않는다.
+      const dialogue = dialogueOnly(part.text);
+      if (dialogue === "") continue;
       const lines = linesByName.get(part.speaker) ?? [];
-      lines.push({ time: message.time, text: part.text });
+      lines.push({ time: message.time, text: dialogue });
       linesByName.set(part.speaker, lines);
     }
   }

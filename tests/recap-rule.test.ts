@@ -142,6 +142,13 @@ describe("buildRuleRecap", () => {
       ]);
     });
 
+    it("지문 표시(*)는 떼고 내용은 남긴다", () => {
+      const record = room([user("m1", minute(0), "*창밖을 본다* 오늘도 배가 안 들어오네요.")]);
+      expect(buildRuleRecap(record)?.myRecentActions[0]?.text).toBe(
+        "창밖을 본다 오늘도 배가 안 들어오네요.",
+      );
+    });
+
     it("80자에서 자르고 줄바꿈을 공백으로 바꾼다", () => {
       const record = room([user("m1", minute(0), `첫 줄\n${"나".repeat(100)}`)]);
       const text = buildRuleRecap(record)?.myRecentActions[0]?.text;

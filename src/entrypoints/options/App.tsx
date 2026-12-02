@@ -4,7 +4,6 @@ import {
   GEMINI_KEY_KEY,
   isAiEnabled,
   SETTINGS_KEY,
-  STATUS_KEY,
   type KeyCheckRequest,
   type KeyCheckResponse,
   type Settings,
@@ -12,7 +11,7 @@ import {
 
 const HOUR_CHOICES = [1, 3, 6, 12, 24];
 // 방마다 만들어지는 저장 키의 앞머리. "모두 지우기"가 이 키들을 지운다.
-const STORY_KEY_PREFIXES = ["room:", "recap:", "dismissed:"];
+const STORY_KEY_PREFIXES = ["room:", "recap:", "dismissed:", "status:"];
 
 export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -86,8 +85,8 @@ export function App() {
     if (!window.confirm("이 브라우저에 저장된 이야기를 모두 지울까요? 설정은 남아요.")) return;
 
     const everything = await browser.storage.local.get(null);
-    const storyKeys = Object.keys(everything).filter(
-      (key) => key === STATUS_KEY || STORY_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)),
+    const storyKeys = Object.keys(everything).filter((key) =>
+      STORY_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)),
     );
     await browser.storage.local.remove(storyKeys);
     setDataMessage("저장된 이야기를 모두 지웠어요");
@@ -134,6 +133,9 @@ export function App() {
         </div>
         <p className="options-help" role="status">
           {keyMessage}
+        </p>
+        <p className="options-help">
+          키가 유효한지만 확인해요. 결제·사용량 상태는 확인하지 않아요.
         </p>
         <p className="options-help">
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">

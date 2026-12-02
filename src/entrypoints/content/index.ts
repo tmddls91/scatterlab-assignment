@@ -1,6 +1,12 @@
 import { buildRuleRecap, shouldShowRecap } from "@/core/recap-rule";
 import { observedEventSchema } from "@/core/schema";
-import { applyEvent, createWriteQueue, emptyRoom, sortedMessages } from "@/core/store";
+import {
+  applyEvent,
+  createWriteQueue,
+  emptyRoom,
+  findMismatch,
+  sortedMessages,
+} from "@/core/store";
 import {
   CONTENT_SOURCE,
   DEFAULT_SETTINGS,
@@ -9,7 +15,7 @@ import {
   OBSERVER_SOURCE,
   roomKey,
   SETTINGS_KEY,
-  STATUS_KEY,
+  statusKey,
   type CollectStatus,
   type ReadySignal,
   type RoomRecord,
@@ -28,9 +34,10 @@ export default defineContentScript({
     let visitRoomId = roomIdFromPageUrl(location.href);
     let judgedThisVisit = false;
 
-    // 스키마가 한 번 어긋나면 이 페이지에서는 수집을 멈추고, 새로고침하면 다시 시도
-    let halted = false;
-    let reportedOk = false;
+    // 응답이 한 번 어긋난 방은 이 페이지에서 수집을 멈추고, 새로고침하면 다시 시도한다.
+    // 방마다 따로 센다. 한 방이 어긋났다고 다른 방까지 멈추지 않는다.
+    const haltedRooms = new Set<string>();
+    const okRooms = new Set<string>();
 
     async function save(
       kind: TargetKind,
@@ -38,7 +45,7 @@ export default defineContentScript({
       requestedAt: string,
       payload: unknown,
     ): Promise<void> {
-      if (halted) return;
+      if (haltedRooms.has(roomId)) return;
       const key = roomKey(roomId);
       const now = new Date().toISOString();
 
@@ -47,17 +54,19 @@ export default defineContentScript({
       const next = applyEvent(record, kind, payload, requestedAt);
 
       if (next === null) {
-        halted = true;
-        await writeStatus({ state: "halted", reason: kind, at: now });
+        haltedRooms.add(roomId);
+        // 어느 응답의 어느 필드가 어긋났는지 남긴다. 
+        const reason = `${kind}: ${findMismatch(kind, payload) ?? ""}`;
+        await writeStatus(roomId, { state: "halted", reason, at: now });
         return;
       }
       await browser.storage.local.set({ [key]: next });
 
       if (kind === "messages.page") void judgeRecap(roomId, next).catch(() => undefined);
 
-      if (!reportedOk) {
-        reportedOk = true;
-        await writeStatus({ state: "ok", at: now });
+      if (!okRooms.has(roomId)) {
+        okRooms.add(roomId);
+        await writeStatus(roomId, { state: "ok", at: now });
       }
     }
 
@@ -119,6 +128,6 @@ export default defineContentScript({
   },
 });
 
-function writeStatus(status: CollectStatus): Promise<void> {
-  return browser.storage.local.set({ [STATUS_KEY]: status });
+function writeStatus(roomId: string, status: CollectStatus): Promise<void> {
+  return browser.storage.local.set({ [statusKey(roomId)]: status });
 }

@@ -222,7 +222,8 @@ zeta-recap/
 │   │   ├── store.ts             방 레코드 병합(upsert), 정렬, 쓰기 큐
 │   │   ├── recap-rule.ts        결정적 리캡, 재입장 판단
 │   │   ├── panel.ts             사이드패널용 인물 목록, 내 선택 기록
-│   │   ├── recap-ai.ts          프롬프트 만들기, 응답 검증, 캐시 키
+│   │   ├── recap-ai.ts          프롬프트 만들기, 응답 검증, 캐시 키, 오류 코드
+│   │   ├── gemini.ts            Gemini 호출과 재시도 (background만 부른다)
 │   │   └── types.ts             저장 타입, 메시지 프로토콜
 │   ├── entrypoints/
 │   │   ├── main-world.content.ts        fetch 관찰 (MAIN world)
@@ -267,13 +268,18 @@ Message (관찰된 필드 중 쓰는 것만):
 type ZetaMessage = {
   id: string;                         // 예: "MESSAGE-8203955784237-1nAN". 시간순 아님
   sender: { type: "USER" | "BOT" };
-  contents: { type: string; speakerName: string | null; position: string; text: string }[];
+  contents: (
+    | { type: "TEXT"; speakerName: string | null; position: string; text: string }
+    | { type: string }               // IMAGE 등. 종류만 확인하고 저장하지 않는다
+  )[];
   candidateId: string | null;         // 재생성하면 바뀐다
   messageTime: string;                // ISO. 정렬 기준
   isIntro: boolean;                   // 플롯이 제공한 도입부
 };
 ```
-- `contents[].type`은 `"TEXT"`만 관찰됐다. 다른 type은 저장하지 않고 넘어간다.
+- `contents[].type`이 `"TEXT"`인 항목만 저장한다. 다른 type(실측: 도입부의 `IMAGE`, 필드는 `id`·`url`·`aspectRatio`)은 `type`만 확인하고 넘어간다. `TEXT` 항목은 필드가 하나라도 없으면 실패다.
+- 메시지 목록에는 유저·캐릭터가 아닌 메시지가 섞여 온다(실측: 이미지 도입부는 `sender.type`이 `SYSTEM`). 목록에서는 이런 메시지를 `sender.type`만 확인하고 저장하지 않는다. 전송 완료(`CHAT_COMPLETE`)와 재생성 응답은 유저·캐릭터 메시지만 받는다.
+- `TEXT` 항목이 하나도 없는 메시지는 저장하지 않는다. 그래서 저장된 개수는 "글이 있는 메시지" 수다(T5).
 - `position`: `LEFT`(캐릭터), `RIGHT`(유저), `NARRATOR`(내레이터). 내레이터의 `speakerName`은 `"내레이터"`.
 - 지문은 `text` 안에서 `*…*`로 감싸져 있다.
 - zod는 위 필드만 검사하고 나머지는 무시한다(strip). 필수 필드가 없거나 타입이 다르면 실패다.
@@ -305,7 +311,8 @@ window.fetch = async function (...args) {
 
 - `message` 이벤트에서 `event.source === window`이고 `data.source === "zeta-recap"`인 것만 받는다.
 - 페이지가 같은 모양의 가짜 메시지를 보낼 수도 있다. 영향은 이 브라우저의 로컬 데이터뿐이므로 zod 검증까지만 한다(설명서의 한계에 적는다).
-- zod 검증 실패 → 저장하지 않고 `status`를 `halted`로 기록(10장). 이후 같은 페이지에서는 수집을 멈춘다. 새로고침하면 다시 시도한다.
+- zod 검증 실패 → 저장하지 않고 그 방의 `status:{roomId}`를 `halted`로 기록(10장). 이후 같은 페이지에서는 **그 방의** 수집을 멈춘다. 다른 방은 계속 수집한다. 새로고침하면 다시 시도한다(T7).
+- `reason`에는 어긋난 응답 종류와 필드 경로를 남긴다. 예: `messages.page: messages.0`. 경로는 필드 이름과 순번뿐이고 응답의 값은 담지 않는다. 배열 안에서는 몇 번째 항목인지까지만 쓴다(`core/store.ts`의 `findMismatch`).
 
 ## 10. 저장
 
@@ -344,7 +351,7 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 | `dismissed:{roomId}` | 닫을 때의 마지막 메시지 id | content |
 | `settings` | `Settings` (기본 `{ false, false, 6 }`) | options |
 | `geminiKey` | Gemini API 키 문자열. background와 options만 읽는다. 콘텐츠 스크립트와 패널은 `settings`만 읽는다 | options |
-| `status` | `CollectStatus` | content |
+| `status:{roomId}` | `CollectStatus`. 방마다 하나. 그 방에서 처음 저장에 성공하면 `ok`, 응답이 어긋나면 `halted` | content |
 
 키마다 쓰는 곳이 하나다. 그래서 서로 덮어쓸 일이 없다.
 
@@ -362,6 +369,7 @@ type CollectStatus = { state: "ok" | "halted"; reason?: string; at: string };
 ### 11.1 대사/지문 분리 — `core/text.ts`
 
 - `splitSegments(text)`: `*…*`는 지문, 나머지는 대사. `[{ kind: "narration" | "dialogue", text }]`, 앞뒤 공백 제거, 빈 조각 제외.
+- `dialogueOnly(text)`: 대사 조각만 이어 붙인다(인물 탭). `withoutNarrationMarks(text)`: `*` 표시만 떼고 내용은 남긴다(내가 한 최근 행동. 내 지문은 곧 내 행동이다).
 - `preview(text, max)`: 줄바꿈을 공백으로, `max`자에서 자르고 `…`.
 
 ### 11.2 결정적 리캡 — `core/recap-rule.ts`
@@ -371,7 +379,7 @@ type RuleRecap = {
   lastPlayedAt: string;                         // 마지막 메시지 time
   presentCast: { name: string; imageUrl: string | null }[]; // 최근 10개 메시지의 BOT 화자, 최근순, 최대 5, 내레이터 제외
   lastScene: { speaker: string | null; text: string } | null; // 마지막 BOT 메시지의 마지막 지문(없으면 마지막 대사), 120자
-  myRecentActions: { time: string; text: string }[];          // isIntro=false인 USER 메시지 최근 3개, 80자
+  myRecentActions: { time: string; text: string }[];          // isIntro=false인 USER 메시지 최근 3개, 최신순, 80자. 지문 표시(*)는 떼고 내용은 남긴다
 };
 ```
 - 인물 이미지는 `characters`에서 이름으로 찾는다. 없으면 `null`(화면에서 이니셜).
@@ -418,15 +426,24 @@ type RuleRecap = {
 | 코드 | 언제 | 카드·패널 문구 |
 |---|---|---|
 | `NO_KEY` | 키 없음 또는 동의 안 함 | (표시 안 함. 패널에만 "설정에서 AI 리캡을 켤 수 있어요") |
-| `INVALID_KEY` | 400·401·403 + 키 오류 | AI 키를 확인해 주세요 |
+| `NO_STORY` | 요약할 기록이 없거나, 내가 보낸 메시지가 없어 닉네임을 가릴 수 없음(Gemini를 부르지 않는다) | 내가 보낸 메시지가 있어야 AI 리캡을 만들 수 있어요 |
+| `INVALID_KEY` | 401, 또는 400 + 키 오류 본문 | AI 키를 확인해 주세요 |
+| `ACCESS_DENIED` | 402(크레딧 소진)·403(결제 미연결, 키 사용 제한). 키는 맞지만 쓸 수 없는 상태 | AI 키의 권한이나 결제 상태를 확인해 주세요 |
 | `RATE_LIMITED` | 429 | AI 사용 한도에 걸려 기본 리캡을 보여줘요 |
+| `UNAVAILABLE` | 500번대(실측 503 `UNAVAILABLE`). 한 번 다시 부른 뒤에도 실패했을 때 | AI 서버가 혼잡해요. 잠시 후 다시 시도해 주세요 |
 | `INVALID_OUTPUT` | 스키마 실패, 근거 부족, 잘림 | AI 요약이 근거를 충분히 대지 못해 기본 리캡을 보여줘요 |
-| `NETWORK` | 그 밖의 실패 | AI 리캡을 불러오지 못했어요 |
+| `NETWORK` | 응답을 받지 못함(오프라인, 30초 초과)과 그 밖의 실패 | AI 리캡을 불러오지 못했어요 |
 
 어느 경우든 결정적 리캡은 그대로 남는다.
 
+- `NO_KEY`와 `NO_STORY`는 Gemini를 부르기 전에 끝나므로 저장소에 기록을 남기지 않는다. 화면은 요청의 응답으로 받은 코드를 그 자리에서 보여준다(버튼을 눌렀는데 아무 변화가 없는 일을 막는다).
+
+- 실패는 HTTP 상태 코드로 나눈다(T6). 본문의 `status` 문자열은 402와 429가 둘 다 `RESOURCE_EXHAUSTED`라 기준으로 쓰지 않는다.
+- 재시도는 500번대에만, 2초 뒤 한 번. 그 밖의 실패는 기다려도 풀리지 않으므로 다시 부르지 않는다. 호출과 재시도는 `core/gemini.ts`의 `callGemini`에 있고 background만 부른다.
+- 키 확인(`GET /models` 200)은 키가 유효한지만 알려 준다. 402·403·503이 난 키도 키 확인은 통과했다. 옵션 화면에 그대로 적는다.
+
 **캐시와 메시지 프로토콜**
-- 캐시 키 = `{마지막 메시지 id}:{candidateId ?? "-"}:{메시지 개수}`. `recap:{roomId}`에 같은 `cacheKey`로 **성공한** 리캡이 있으면 다시 부르지 않는다. 실패 기록은 재사용하지 않고 다음 요청에서 다시 시도한다(키를 고친 뒤에도 오류가 남는 것을 막는다). 같은 방의 요청이 겹치면 한 번만 부른다. 단 "다시 만들기"(`force`)는 진행 중인 일반 요청이 끝난 뒤 새로 만든다.
+- 캐시 키 = `{마지막 메시지 id}:{candidateId ?? "-"}:{메시지 개수}`. `recap:{roomId}`에 같은 `cacheKey`로 **성공한** 리캡이 있으면 다시 부르지 않는다. 실패 기록은 재사용하지 않고 다음 요청에서 다시 시도한다(키를 고친 뒤에도 오류가 남는 것을 막는다). 실패 기록은 이전에 성공한 리캡을 덮지 않는다(`recapToStore`). 성공한 리캡이 있으면 그대로 두고 실패는 요청의 응답(`{ ok: false, code }`)으로만 알리며, 화면은 이전 리캡 위에 "AI 리캡을 새로 만들지 못해 이전 리캡을 보여줘요"를 한 줄 띄운다. 이 한 줄은 저장하지 않으므로 화면을 다시 열면 사라진다. 같은 방의 요청이 겹치면 한 번만 부른다. 단 "다시 만들기"(`force`)는 진행 중인 일반 요청이 끝난 뒤 새로 만든다.
 - 요청: `browser.runtime.sendMessage({ type: "recap:ai", roomId, force?: boolean })` → background가 `room:{roomId}`와 `settings`를 읽고, 만들고, 검증하고, `recap:{roomId}`에 쓴다. 응답 `{ ok: true } | { ok: false, code }`.
 - 카드와 패널은 `recap:{roomId}`의 변경을 `storage.onChanged`로 받아 다시 그린다.
 - 키 확인: `{ type: "key:check", key }` → background가 받은 키로(아직 저장 전) `GET https://generativelanguage.googleapis.com/v1beta/models` (헤더 `x-goog-api-key`)로 200인지 본다.
@@ -438,8 +455,10 @@ type RuleRecap = {
 
 ### 12.1 리캡 카드 (zeta 페이지 위)
 
-- WXT `createShadowRootUi`로 Shadow DOM 안에 React로 그린다. 위치는 `position: fixed; top: 72px; right: 24px; width: 360px`. zeta 레이아웃 요소에 기대지 않는다.
-- 띄우는 때: 11.3. 닫히는 때: "닫기", Esc, 다른 방·다른 페이지로 이동(`wxt:locationchange`).
+- WXT `createShadowRootUi`로 Shadow DOM 안에 React로 그린다. 위치는 `position: fixed; top: 72px; right: 16px; width: 320px`. zeta 레이아웃 요소에 기대지 않는다.
+- 알려진 한계: 창이 좁으면 카드가 채팅 본문의 오른쪽 끝을 조금 덮는다(처음 값 360px·24px일 때 창 너비 1,080px에서 약 80px. 320px·16px로 줄여 겹침을 줄였다). 채팅 열은 다른 출처 iframe 안이라 위치를 읽어 피할 수 없고, 실측한 숫자를 박아 두면 zeta 레이아웃이 바뀔 때 틀어진다. 카드는 읽고 닫는 것이고 입력창은 가리지 않으므로 감수한다.
+- 띄우는 때: 11.3. 닫히는 때: "닫기" 버튼(항상 동작하는 기본 방법), Esc(페이지에 포커스가 있을 때만), 다른 방·다른 페이지로 이동(`wxt:locationchange`).
+- Esc는 채팅 입력창에 커서가 있으면 동작하지 않는다. 입력창이 다른 출처 iframe(`frame.pingpong.ai`) 안이라 키 이벤트가 콘텐츠 스크립트가 있는 상위 문서로 오지 않는다. iframe에는 스크립트를 넣지 않으므로(8장) 확장에서 고치지 않는다(T8).
 - 닫으면 `dismissed:{roomId}`에 마지막 메시지 id를 쓴다.
 
 ```
@@ -457,7 +476,7 @@ type RuleRecap = {
 └────────────────────────────────────────────────────┘
 ```
 - AI가 켜져 있으면: 결정적 리캡을 먼저 그리고 맨 위에 "AI 리캡을 만드는 중…" 한 줄. 도착하면 회차 제목과 줄거리를 위에 끼운다. 결정적 묶음(인물·마지막 장면·내 행동)은 AI 리캡이 있어도 아래에 남긴다.
-- AI 오류는 11.4 문구를 한 줄로.
+- AI 오류는 11.4 문구를 한 줄로. 이전에 만든 AI 리캡이 있는데 새로 만들기에 실패했으면, 오류 문구 대신 "AI 리캡을 새로 만들지 못해 이전 리캡을 보여줘요"와 이전 리캡을 보여준다.
 - 근거 보기: 줄 위에 마우스를 올리거나 포커스하면 그 줄의 `refs` 원문(화자: 120자)을 줄 아래에 작게 펼친다. 키보드로도 된다(줄이 버튼 역할).
 - 아래 안내 한 줄(작게): "확장 아이콘을 누르면 인물과 내 선택 기록을 볼 수 있어요". (카드에서 패널을 직접 여는 버튼은 시간이 남으면 시도하고, 브라우저가 막으면 이 문구로 둔다.)
 
@@ -465,10 +484,10 @@ type RuleRecap = {
 
 **현재 방 추적**
 - 열릴 때 `tabs.query({ active: true, currentWindow: true })`로 URL을 읽고 `/[a-z]{2}/rooms/{roomId}`에서 roomId를 뽑는다.
-- `tabs.onActivated`, `tabs.onUpdated`(url 변경)에 다시 읽는다. `storage.onChanged`로 `room:`·`recap:`·`status` 변경을 받아 다시 그린다.
+- `tabs.onActivated`, `tabs.onUpdated`(url 변경)에 다시 읽는다. `storage.onChanged`로 지금 보는 방의 `room:`·`recap:`·`status:` 변경을 받아 다시 그린다.
 
 **머리**
-- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 수집 상태가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요."
+- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 지금 보는 방의 수집 상태(`status:{roomId}`)가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요."
 
 **탭: 지난 이야기**
 - 카드와 같은 `RecapView` 컴포넌트(`src/ui/`)를 쓴다.
@@ -476,7 +495,7 @@ type RuleRecap = {
 - AI 리캡이 아직 없으면 결정적 리캡을 바로 보여준다. 채점자는 6시간을 기다리지 않고 여기서 확인한다.
 
 **탭: 인물**
-- BOT 메시지의 화자(내레이터 제외)를 대사 횟수 많은 순으로.
+- BOT 메시지의 화자(내레이터 제외)를 대사 횟수 많은 순으로. 대사만 센다: 조각에서 지문(`*…*`)은 빼고, 지문뿐인 조각은 횟수에도 마지막 대사에도 넣지 않는다. 그래서 대사 없이 행동만 한 인물은 이 탭에 나오지 않는다.
 - 한 줄: 이미지(없으면 이름 첫 글자 원) · 이름 · "대사 12회" · 마지막 등장 "3분 전" · 마지막 대사 60자.
 - 누르면 그 인물의 최근 대사 5개를 펼친다(시간순, 각 120자).
 
@@ -496,10 +515,10 @@ type RuleRecap = {
 
 | 항목 | 동작 |
 |---|---|
-| Gemini API 키 | 비밀번호 입력란 + "확인" 버튼. 누르면 입력한 키로 `key:check`를 보내고, 확인에 성공했을 때만 `geminiKey`에 저장한다(입력란을 비우고 누르면 키를 지운다). 결과: "키가 확인됐어요" / "키를 확인하지 못했어요". 키 발급 방법 한 줄과 Google AI Studio 링크 |
+| Gemini API 키 | 비밀번호 입력란 + "확인" 버튼. 누르면 입력한 키로 `key:check`를 보내고, 확인에 성공했을 때만 `geminiKey`에 저장한다(입력란을 비우고 누르면 키를 지운다). 결과: "키가 확인됐어요" / "키를 확인하지 못했어요". 그 아래 한 줄: "키가 유효한지만 확인해요. 결제·사용량 상태는 확인하지 않아요." 키 발급 방법 한 줄과 Google AI Studio 링크 |
 | AI 리캡 사용 동의 | 체크박스, 기본 꺼짐. 설명: "최근 메시지 최대 60개의 화자 이름과 본문을 Google Gemini로 보내 요약해요. 닉네임은 "당신"으로 바꿔 보내고(한 글자 닉네임은 본문에서 가려내지 못해요) 방 정보는 보내지 않아요. 무료 등급에서는 Google이 입력과 출력을 제품 개선에 쓸 수 있고 사람이 검토할 수 있어요." |
 | 리캡 기준 시간 | 선택: 1 · 3 · 6 · 12 · 24시간 (기본 6) |
-| 저장된 데이터 | "이 브라우저에 저장된 이야기 모두 지우기" + 확인. `room:*`, `recap:*`, `dismissed:*`, `status`를 지운다(설정은 남긴다) |
+| 저장된 데이터 | "이 브라우저에 저장된 이야기 모두 지우기" + 확인. `room:*`, `recap:*`, `dismissed:*`, `status:*`를 지운다(설정은 남긴다) |
 
 - 키가 있고 동의했을 때만 AI가 켜진다는 것을 위쪽에 한 줄로 적는다: "AI 리캡: 켜짐 / 꺼짐".
 
@@ -538,7 +557,7 @@ type RuleRecap = {
 
 ### 배치
 
-- 카드: 너비 360px, 안쪽 여백 16px, 묶음 사이 12px, 그림자 하나(옅게), 1px 테두리.
+- 카드: 너비 320px, 안쪽 여백 16px, 묶음 사이 12px, 그림자 하나(옅게), 1px 테두리.
 - 패널: 위에 머리, 그 아래 탭 3개(글자 탭, 선택된 탭은 보라 밑줄), 나머지 스크롤.
 - 옵션: 가운데 정렬 최대 너비 560px, 항목마다 라벨 위·설명 아래.
 
@@ -556,7 +575,7 @@ type RuleRecap = {
 
 ### 최소한 신경 쓸 것
 
-- 키보드로 카드를 닫고(Esc) 근거를 펼칠 수 있다. 포커스 테두리를 지우지 않는다.
+- 키보드로 카드를 닫고(페이지에 포커스가 있을 때 Esc, 또는 "닫기" 버튼에 포커스를 두고 Enter) 근거를 펼칠 수 있다. 포커스 테두리를 지우지 않는다.
 - 간격은 4px 단위, 글자 크기는 세 단계만.
 - 카드가 zeta 채팅 입력창과 전송 버튼을 가리지 않는지 실제 화면에서 확인한다.
 
@@ -584,7 +603,8 @@ type RuleRecap = {
 `docs/SCENARIOS.md`에 이 목록을 옮기고, 실제로 따라 하며 체크한다.
 
 ### 수집
-- [ ] zeta에서 대화방에 들어가면 `room:{id}`가 생기고 메시지 개수가 화면과 맞는다(인트로 포함).
+- [ ] zeta에서 대화방에 들어가면 `room:{id}`가 생기고 메시지 개수가 화면의 글 메시지 수와 맞는다(인트로 포함, 이미지뿐인 메시지 제외).
+- [ ] 도입부에 이미지가 있는 방에서도 글 메시지가 모두 저장되고 수집 중단 경고가 뜨지 않는다.
 - [ ] 메시지를 보내면 유저 메시지 1개와 응답 1개가 추가된다. 응답의 여러 화자가 `parts`로 나뉘어 있다.
 - [ ] 재생성 후 후보를 고르면 같은 id의 내용이 바뀌고 개수는 그대로다.
 - [ ] 위로 스크롤해 이전 메시지를 불러오면 그만큼 늘어난다. 같은 페이지를 다시 불러와도 개수가 늘지 않는다.
@@ -597,7 +617,7 @@ type RuleRecap = {
 - [ ] 도입부만 있고 내 메시지가 없는 새 방에서는 뜨지 않는다.
 - [ ] 닫은 뒤 다시 들어와도 새 메시지가 없으면 뜨지 않는다.
 - [ ] 방을 나가면 카드가 사라진다.
-- [ ] 카드가 입력창·전송 버튼을 가리지 않는다. Esc로 닫힌다.
+- [ ] 카드가 입력창·전송 버튼을 가리지 않는다. "닫기" 버튼으로 닫힌다. 페이지(채팅 입력창 바깥)에 포커스가 있을 때 Esc로도 닫힌다.
 
 ### AI 리캡
 - [ ] 키 없이: 카드에 결정적 리캡만, AI 문구 없음.
@@ -656,6 +676,15 @@ type RuleRecap = {
   "nextCursor": null, "prevCursor": null
 }
 ```
+
+`fixtures/messages-page-image-intro.json` — 이미지 도입부가 섞인 목록(T5). 위와 같은 모양의 글 메시지 3개에 아래 메시지를 더하고, 캐릭터 응답 하나의 `contents`에 `TEXT`와 `IMAGE`를 함께 넣었다.
+```json
+{ "id": "MESSAGE-950-a", "roomId": "room-test-2", "sender": { "type": "SYSTEM" },
+  "contents": [{ "type": "IMAGE", "id": "IMAGE-1", "url": "https://example.com/lighthouse.png", "aspectRatio": 1.5 }],
+  "candidateId": null, "messageTime": "2026-11-28T09:59:00.000Z", "isIntro": true }
+```
+
+`fixtures/messages-page-older.json` — 위로 스크롤해 받은 이전 페이지. 위와 같은 모양의 도입부 메시지 3개인데, 하나(`MESSAGE-900-a`)는 첫 페이지와 겹치고 나머지 둘은 더 이른 시각이며, 일부러 시간순이 아니게 넣었다. 겹침 제거와 `messageTime` 정렬을 확인하는 데 쓴다.
 
 `fixtures/stream-complete.txt` (SSE, 빈 줄로 이벤트 구분)
 ```

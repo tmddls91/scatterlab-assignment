@@ -1,30 +1,17 @@
-import {
-  buildGeminiRequest,
-  buildPrompt,
-  cacheKeyOf,
-  errorCodeFor,
-  GEMINI_MODEL,
-  readGeminiText,
-  validateAiRecap,
-  type AiPrompt,
-  type ValidAiRecap,
-} from "@/core/recap-ai";
+import { callGemini, GEMINI_MODELS_URL, REQUEST_TIMEOUT_MS } from "@/core/gemini";
+import { buildPrompt, cacheKeyOf, recapToStore } from "@/core/recap-ai";
 import {
   DEFAULT_SETTINGS,
   GEMINI_KEY_KEY,
   recapKey,
   roomKey,
   SETTINGS_KEY,
-  type AiErrorCode,
   type KeyCheckResponse,
   type RecapRecord,
   type RecapResponse,
   type RoomRecord,
   type Settings,
 } from "@/core/types";
-
-const GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 30_000;
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => {
@@ -82,7 +69,8 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
   const record = stored[roomKey(roomId)] as RoomRecord | undefined;
   const prompt = record ? buildPrompt(record) : null;
   const cacheKey = record ? cacheKeyOf(record) : null;
-  if (prompt === null || cacheKey === null) return { ok: false, code: "INVALID_OUTPUT" };
+  // 요약할 기록이 없거나, 내 메시지가 없어 닉네임을 가릴 수 없는 방. Gemini를 부르지 않는다.
+  if (prompt === null || cacheKey === null) return { ok: false, code: "NO_STORY" };
 
   // 같은 상태의 방으로 이미 만든 리캡이 있으면 다시 부르지 않는다. 실패한 결과는 재사용하지 않고 다시 시도
   const cached = stored[recapKey(roomId)] as RecapRecord | undefined;
@@ -97,35 +85,13 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
 
   if (typeof result === "string") {
     const failed: RecapRecord = { cacheKey, source: "error", code: result, createdAt };
-    await browser.storage.local.set({ [recapKey(roomId)]: failed });
+    // 성공한 리캡이 이미 있으면 그대로 두고, 실패는 응답으로만 알린다.
+    await browser.storage.local.set({ [recapKey(roomId)]: recapToStore(cached, failed) });
     return { ok: false, code: result };
   }
   const made: RecapRecord = { cacheKey, source: "ai", ...result, createdAt };
   await browser.storage.local.set({ [recapKey(roomId)]: made });
   return { ok: true };
-}
-
-// 성공하면 검증을 통과한 리캡을, 실패하면 오류 종류 반환 
-async function callGemini(apiKey: string, prompt: AiPrompt): Promise<ValidAiRecap | AiErrorCode> {
-  let response: Response;
-  try {
-    response = await fetch(`${GEMINI_MODELS_URL}/${GEMINI_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify(buildGeminiRequest(prompt)),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    return "NETWORK";
-  }
-  if (!response.ok) {
-    return errorCodeFor(response.status, await response.text().catch(() => ""));
-  }
-
-  const body: unknown = await response.json().catch(() => null);
-  const text = readGeminiText(body);
-  const recap = text === null ? null : validateAiRecap(text, prompt);
-  return recap ?? "INVALID_OUTPUT";
 }
 
 // 받은 키로 모델 목록을 불러 본다. 200이면 키가 살아 있는 것이다. 키는 여기서 저장하지 않는다.

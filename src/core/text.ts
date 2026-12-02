@@ -21,6 +21,19 @@ export function splitSegments(text: string): Segment[] {
   return segments;
 }
 
+// 대사만 이어 붙인다. 
+export function dialogueOnly(text: string): string {
+  return splitSegments(text)
+    .filter((segment) => segment.kind === "dialogue")
+    .map((segment) => segment.text)
+    .join(" ");
+}
+
+// 지문 표시(*…*)만 떼고 내용은 남긴다.
+export function withoutNarrationMarks(text: string): string {
+  return text.replace(NARRATION, "$1");
+}
+
 export function preview(text: string, max: number): string {
   const oneLine = text.replace(/\s+/g, " ").trim();
   // 글자 단위 배열로 자르기 

@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { messageSchema, messagesPageSchema, messageUpdatedSchema } from "../src/core/schema";
+import {
+  isChatMessage,
+  messageSchema,
+  messagesPageSchema,
+  messageUpdatedSchema,
+} from "../src/core/schema";
 import {
   applyEvent,
   createWriteQueue,
   emptyRoom,
+  findMismatch,
   mergeMessages,
   sortedMessages,
   toStoredMessage,
@@ -19,6 +25,9 @@ const LATER = "2026-12-01T00:00:05.000Z";
 const pagePayload = readJsonFixture("messages-page.json");
 const roomPayload = readJsonFixture("room.json");
 const putPayload = readJsonFixture("put-message.json");
+const imageIntroPayload = readJsonFixture("messages-page-image-intro.json");
+// 위로 스크롤해 받은 이전 페이지. 첫 페이지와 메시지 하나가 겹치고, 순서가 섞여 있다.
+const olderPagePayload = readJsonFixture("messages-page-older.json");
 const completePayload: unknown = JSON.parse(
   readFixture("stream-complete.txt")
     .split("\n")
@@ -28,7 +37,8 @@ const completePayload: unknown = JSON.parse(
 
 const pageMessages = messagesPageSchema
   .parse(pagePayload)
-  .messages.map((each) => toStoredMessage(each, NOW));
+  .messages.filter(isChatMessage)
+  .map((each) => toStoredMessage(each, NOW));
 const regenerated = toStoredMessage(messageUpdatedSchema.parse(putPayload).message, LATER);
 
 function message(id: string, time: string): StoredMessage {
@@ -201,12 +211,115 @@ describe("applyEvent", () => {
     expect(expected.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
   });
 
+  describe("이전 페이지 병합(위로 스크롤)", () => {
+    const merged = [
+      "MESSAGE-901-z",
+      "MESSAGE-902-y",
+      "MESSAGE-900-a",
+      "MESSAGE-899-b",
+      "MESSAGE-898-c",
+    ];
+
+    it("겹치는 메시지는 한 번만 남고, 페이지 안의 순서가 섞여 있어도 시간순으로 정렬된다", () => {
+      const record = apply([
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+      ]);
+      expect(sortedMessages(record).map((each) => each.id)).toEqual(merged);
+    });
+
+    it("이전 페이지가 먼저 도착해도 결과가 같다", () => {
+      const record = apply([
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", pagePayload],
+      ]);
+      expect(sortedMessages(record).map((each) => each.id)).toEqual(merged);
+    });
+
+    it("같은 페이지를 다시 불러와도 개수가 늘지 않는다", () => {
+      const record = apply([
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", pagePayload],
+      ]);
+      expect(Object.keys(record.messages)).toHaveLength(5);
+    });
+
+    it("이전 페이지를 합쳐도 방 정보는 그대로다", () => {
+      const record = apply([
+        ["room.seen", roomPayload],
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+      ]);
+      expect(record.plotName).toBe("등대의 밤");
+    });
+  });
+
+  it("이미지 도입부가 섞인 목록에서도 글이 있는 메시지는 모두 저장한다", () => {
+    const record = applyEvent(emptyRoom("room-test-2"), "messages.page", imageIntroPayload, NOW);
+    expect(record).not.toBeNull();
+    const stored = sortedMessages(record!);
+    expect(stored.map((each) => each.id)).toEqual(["MESSAGE-949-b", "MESSAGE-948-c", "MESSAGE-947-d"]);
+    // 글과 이미지가 섞인 응답은 글만 남긴다.
+    expect(stored[2]?.parts).toEqual([
+      { speaker: "하윤", position: "LEFT", text: "쉿. 저 배, 어젯밤엔 없었어." },
+    ]);
+  });
+
+  it("글이 하나도 없는 메시지는 저장하지 않는다", () => {
+    const imageOnly = {
+      id: "MESSAGE-1",
+      sender: { type: "BOT" },
+      contents: [{ type: "IMAGE" }],
+      candidateId: null,
+      messageTime: "2026-11-28T10:00:00.000Z",
+      isIntro: false,
+    };
+    const record = applyEvent(emptyRoom("room-test-2"), "messages.page", { messages: [imageOnly] }, NOW);
+    expect(record?.messages).toEqual({});
+  });
+
+  it("이미지 도입부가 섞인 목록을 다시 넣어도 결과가 같다", () => {
+    const once = applyEvent(emptyRoom("room-test-2"), "messages.page", imageIntroPayload, NOW);
+    const twice = applyEvent(once!, "messages.page", imageIntroPayload, NOW);
+    expect(twice).toEqual(once);
+  });
+
   it("모양이 다른 응답이면 null을 돌려주고 추측해서 저장하지 않는다", () => {
     const record = emptyRoom("room-test-1");
     expect(applyEvent(record, "messages.page", { items: [] }, NOW)).toBeNull();
     expect(applyEvent(record, "room.seen", { id: "room-test-1" }, NOW)).toBeNull();
     expect(applyEvent(record, "message.completed", { event: "IN_PROGRESS" }, NOW)).toBeNull();
     expect(applyEvent(record, "message.updated", { message: null }, NOW)).toBeNull();
+  });
+});
+
+describe("findMismatch", () => {
+  it("어긋난 곳의 필드 경로를 돌려준다", () => {
+    expect(findMismatch("messages.page", { items: [] })).toBe("messages");
+    expect(findMismatch("room.seen", { id: "room-test-1", plot: { name: "등대의 밤" } })).toBe(
+      "plot.characters",
+    );
+    expect(findMismatch("message.updated", { message: { id: "MESSAGE-1" } })).toBe("message.sender");
+  });
+
+  it("목록에서는 몇 번째 메시지가 어긋났는지 알려준다", () => {
+    const broken = { id: "MESSAGE-1", sender: { type: "BOT" } };
+    const page = messagesPageSchema.parse(pagePayload);
+    expect(findMismatch("messages.page", { messages: [...page.messages, broken] })).toBe(
+      "messages.3",
+    );
+  });
+
+  it("응답의 값은 담지 않는다(경로만)", () => {
+    const secret = { message: { id: "MESSAGE-1", sender: { type: "비밀 닉네임" } } };
+    expect(findMismatch("message.updated", secret)).not.toContain("비밀");
+  });
+
+  it("어긋난 곳이 없으면 null이다", () => {
+    expect(findMismatch("messages.page", pagePayload)).toBeNull();
+    expect(findMismatch("room.seen", roomPayload)).toBeNull();
   });
 });
 

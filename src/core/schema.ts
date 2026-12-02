@@ -2,12 +2,22 @@ import { z } from "zod";
 
 // 쓰는 필드만 검사하고 나머지는 버린다(z.object 기본 동작)
 
-const contentSchema = z.object({
-  type: z.string(),
+// 글 조각, 저장해서 쓰는 종류이므로 필드가 하나라도 어긋나면 실패
+const textContentSchema = z.object({
+  type: z.literal("TEXT"),
   speakerName: z.string().nullable(),
   position: z.string(),
   text: z.string(),
 });
+
+export type TextContent = z.infer<typeof textContentSchema>;
+
+// 이미지처럼 저장하지 않는 종류는 type만 확인하고 넘어간다. 
+const otherContentSchema = z.object({
+  type: z.string().refine((type) => type !== "TEXT"),
+});
+
+const contentSchema = z.union([textContentSchema, otherContentSchema]);
 
 export const messageSchema = z.object({
   id: z.string(),
@@ -30,10 +40,22 @@ export const roomSchema = z.object({
   }),
 });
 
+// 유저·캐릭터가 아닌 메시지(플롯 도입부의 이미지를 SYSTEM이 보낸다). 저장하지 않으므로 보낸 쪽만 확인
+const otherSenderMessageSchema = z.object({
+  sender: z.object({ type: z.string().refine((type) => type !== "USER" && type !== "BOT") }),
+});
+
 // GET /rooms/{roomId}/messages
 export const messagesPageSchema = z.object({
-  messages: z.array(messageSchema),
+  messages: z.array(z.union([messageSchema, otherSenderMessageSchema])),
 });
+
+type ListedMessage = z.infer<typeof messagesPageSchema>["messages"][number];
+
+// 목록에 섞인 메시지 가운데 유저,캐릭터 메시지만 가려낸다.
+export function isChatMessage(message: ListedMessage): message is ZetaMessage {
+  return "id" in message;
+}
 
 // POST /rooms/{roomId}/messages/stream 의 CHAT_COMPLETE 이벤트
 export const chatCompleteSchema = z.object({

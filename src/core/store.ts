@@ -1,8 +1,10 @@
 import {
   chatCompleteSchema,
+  isChatMessage,
   messagesPageSchema,
   messageUpdatedSchema,
   roomSchema,
+  type TextContent,
   type ZetaMessage,
 } from "./schema";
 import type { RoomRecord, StoredMessage } from "./types";
@@ -17,7 +19,7 @@ export function toStoredMessage(message: ZetaMessage, requestedAt: string): Stor
     id: message.id,
     sender: message.sender.type,
     parts: message.contents
-      .filter((content) => content.type === "TEXT")
+      .filter((content): content is TextContent => content.type === "TEXT")
       .map((content) => ({
         speaker: content.speakerName,
         position: content.position,
@@ -64,7 +66,11 @@ export function applyEvent(
   payload: unknown,
   requestedAt: string,
 ): RoomRecord | null {
-  const toStored = (message: ZetaMessage) => toStoredMessage(message, requestedAt);
+  // 이미지뿐인 메시지처럼 글이 하나도 없으면 리캡에 쓸 것이 없으므로 저장하지 않는다.
+  const toStored = (messages: ZetaMessage[]) =>
+    messages
+      .map((message) => toStoredMessage(message, requestedAt))
+      .filter((message) => message.parts.length > 0);
 
   switch (kind) {
     case "room.seen": {
@@ -77,23 +83,40 @@ export function applyEvent(
     case "messages.page": {
       const page = messagesPageSchema.safeParse(payload);
       if (!page.success) return null;
-      return mergeMessages(record, page.data.messages.map(toStored));
+      return mergeMessages(record, toStored(page.data.messages.filter(isChatMessage)));
     }
     case "message.completed": {
       const complete = chatCompleteSchema.safeParse(payload);
       if (!complete.success) return null;
       const { requestMessage, replyMessage } = complete.data;
-      return mergeMessages(record, [requestMessage, replyMessage].map(toStored));
+      return mergeMessages(record, toStored([requestMessage, replyMessage]));
     }
     case "message.updated": {
       const updated = messageUpdatedSchema.safeParse(payload);
       if (!updated.success) return null;
-      return mergeMessages(record, [toStored(updated.data.message)]);
+      return mergeMessages(record, toStored([updated.data.message]));
     }
   }
 }
 
-export type Enqueue = (key: string, task: () => Promise<void>) => Promise<void>;
+const SCHEMA_BY_KIND = {
+  "room.seen": roomSchema,
+  "messages.page": messagesPageSchema,
+  "message.completed": chatCompleteSchema,
+  "message.updated": messageUpdatedSchema,
+};
+
+// 응답이 예상한 모양과 어디서 어긋났는지. 수집이 멈춘 이유를 화면 없이도 알 수 있게 status에 남긴다.
+export function findMismatch(kind: TargetKind, payload: unknown): string | null {
+  const result = SCHEMA_BY_KIND[kind].safeParse(payload);
+  if (result.success) return null;
+  const path = result.error.issues[0]?.path ?? [];
+  // 배열 안에서는 몇 번째 항목인지까지만 쓴다.
+  const firstIndex = path.findIndex((step) => typeof step === "number");
+  return (firstIndex === -1 ? path : path.slice(0, firstIndex + 1)).join(".");
+}
+
+export type Enqueue =(key: string, task: () => Promise<void>) => Promise<void>;
 
 // 키별 쓰기 큐. 읽기-병합-쓰기가 겹치면 뒤 작업이 앞 작업의 결과를 덮어쓰므로, 같은 키의 작업을 한 줄로 세운다.
 export function createWriteQueue(): Enqueue {

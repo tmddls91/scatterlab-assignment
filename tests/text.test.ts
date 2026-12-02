@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, preview, relativeTime, splitSegments } from "../src/core/text";
+import {
+  dialogueOnly,
+  formatDateTime,
+  preview,
+  relativeTime,
+  splitSegments,
+  withoutNarrationMarks,
+} from "../src/core/text";
 
 describe("splitSegments", () => {
   it("*…*는 지문, 나머지는 대사로 나눈다", () => {
@@ -50,6 +57,35 @@ describe("splitSegments", () => {
       { kind: "narration", text: "웃는다" },
       { kind: "dialogue", text: "그래 *" },
     ]);
+  });
+});
+
+describe("dialogueOnly", () => {
+  it("지문은 빼고 대사만 이어 붙인다", () => {
+    expect(dialogueOnly("*등불을 닦으며* 폭풍이 오기 전엔 늘 이래. *한숨* 정말이야.")).toBe(
+      "폭풍이 오기 전엔 늘 이래. 정말이야.",
+    );
+  });
+
+  it("지문뿐이면 빈 문자열이다", () => {
+    expect(dialogueOnly("*고개를 든다.*")).toBe("");
+  });
+});
+
+describe("withoutNarrationMarks", () => {
+  it("지문 표시(*)만 떼고 내용은 남긴다", () => {
+    expect(withoutNarrationMarks("*창밖을 본다* 오늘도 배가 안 들어오네요.")).toBe(
+      "창밖을 본다 오늘도 배가 안 들어오네요.",
+    );
+  });
+
+  it("표시를 뗀 자리에 공백을 끼워 넣지 않는다", () => {
+    expect(withoutNarrationMarks("*고개를 끄덕인다*.")).toBe("고개를 끄덕인다.");
+    expect(withoutNarrationMarks("좋아요.*웃는다*")).toBe("좋아요.웃는다");
+  });
+
+  it("짝이 없는 *는 건드리지 않는다", () => {
+    expect(withoutNarrationMarks("별점은 * 하나.")).toBe("별점은 * 하나.");
   });
 });
 

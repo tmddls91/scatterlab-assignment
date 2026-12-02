@@ -1,0 +1,39 @@
+{
+  "messages": [
+    {
+      "id": "MESSAGE-900-a",
+      "roomId": "room-test-1",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "내레이터", "position": "NARRATOR", "text": "*비 내리는 항구 도시. 당신은 등대지기의 조수가 된 지 사흘째다.*" }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T10:00:00.000Z",
+      "isIntro": true
+    },
+    {
+      "id": "MESSAGE-902-y",
+      "roomId": "room-test-1",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "하윤", "position": "LEFT", "text": "새로 온 조수지? 등불 기름은 저쪽 창고에 있어." }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T09:58:00.000Z",
+      "isIntro": true
+    },
+    {
+      "id": "MESSAGE-901-z",
+      "roomId": "room-test-1",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "내레이터", "position": "NARRATOR", "text": "*사흘 전, 당신은 낡은 가방 하나를 들고 등대 문을 두드렸다.*" }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T09:56:00.000Z",
+      "isIntro": true
+    }
+  ],
+  "nextCursor": "CURSOR-newer",
+  "prevCursor": null
+}

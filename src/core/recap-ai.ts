@@ -191,10 +191,20 @@ export function validateAiRecap(rawText: string, prompt: AiPrompt): ValidAiRecap
   return { episodeTitle, lines, refs };
 }
 
-// HTTP 실패를 화면에 보여줄 오류 종류로 변경 
+// 이번 결과를 받고 저장소에 남길 리캡을 정한다. (실패 기록으로 이전에 성공한 리캡을 덮지 않음)
+export function recapToStore(previous: RecapRecord | undefined, next: RecapRecord): RecapRecord {
+  if (next.source === "error" && previous?.source === "ai") return previous;
+  return next;
+}
+
+// HTTP 실패를 화면에 보여줄 오류 종류로 바꾼다. 원인이 다르면 사용자가 할 일도 달라서 나눈다.
 export function errorCodeFor(status: number, responseText: string): AiErrorCode {
-  if (status === 401 || status === 403) return "INVALID_KEY";
+  if (status === 401) return "INVALID_KEY";
   if (status === 400 && /API_KEY_INVALID|API key/i.test(responseText)) return "INVALID_KEY";
+  // 키는 맞지만 쓸 수 없는 상태. 402는 크레딧 소진, 403은 결제 미연결이나 키 사용 제한
+  if (status === 402 || status === 403) return "ACCESS_DENIED";
   if (status === 429) return "RATE_LIMITED";
+  // Gemini 쪽의 일시적인 문제. 같은 키와 같은 요청이 나중에는 성공한다.
+  if (status >= 500) return "UNAVAILABLE";
   return "NETWORK";
 }
