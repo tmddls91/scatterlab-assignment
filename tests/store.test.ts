@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { messageSchema, messagesPageSchema, messageUpdatedSchema } from "../src/core/schema";
+import {
+  isChatMessage,
+  messageSchema,
+  messagesPageSchema,
+  messageUpdatedSchema,
+} from "../src/core/schema";
 import {
   applyEvent,
   createWriteQueue,
@@ -19,6 +24,7 @@ const LATER = "2026-12-01T00:00:05.000Z";
 const pagePayload = readJsonFixture("messages-page.json");
 const roomPayload = readJsonFixture("room.json");
 const putPayload = readJsonFixture("put-message.json");
+const imageIntroPayload = readJsonFixture("messages-page-image-intro.json");
 const completePayload: unknown = JSON.parse(
   readFixture("stream-complete.txt")
     .split("\n")
@@ -28,7 +34,8 @@ const completePayload: unknown = JSON.parse(
 
 const pageMessages = messagesPageSchema
   .parse(pagePayload)
-  .messages.map((each) => toStoredMessage(each, NOW));
+  .messages.filter(isChatMessage)
+  .map((each) => toStoredMessage(each, NOW));
 const regenerated = toStoredMessage(messageUpdatedSchema.parse(putPayload).message, LATER);
 
 function message(id: string, time: string): StoredMessage {
@@ -199,6 +206,36 @@ describe("applyEvent", () => {
     const expected = apply([page, put]);
     expect(apply([put, page])).toEqual(expected);
     expect(expected.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
+  });
+
+  it("이미지 도입부가 섞인 목록에서도 글이 있는 메시지는 모두 저장한다", () => {
+    const record = applyEvent(emptyRoom("room-test-2"), "messages.page", imageIntroPayload, NOW);
+    expect(record).not.toBeNull();
+    const stored = sortedMessages(record!);
+    expect(stored.map((each) => each.id)).toEqual(["MESSAGE-949-b", "MESSAGE-948-c", "MESSAGE-947-d"]);
+    // 글과 이미지가 섞인 응답은 글만 남긴다.
+    expect(stored[2]?.parts).toEqual([
+      { speaker: "하윤", position: "LEFT", text: "쉿. 저 배, 어젯밤엔 없었어." },
+    ]);
+  });
+
+  it("글이 하나도 없는 메시지는 저장하지 않는다", () => {
+    const imageOnly = {
+      id: "MESSAGE-1",
+      sender: { type: "BOT" },
+      contents: [{ type: "IMAGE" }],
+      candidateId: null,
+      messageTime: "2026-11-28T10:00:00.000Z",
+      isIntro: false,
+    };
+    const record = applyEvent(emptyRoom("room-test-2"), "messages.page", { messages: [imageOnly] }, NOW);
+    expect(record?.messages).toEqual({});
+  });
+
+  it("이미지 도입부가 섞인 목록을 다시 넣어도 결과가 같다", () => {
+    const once = applyEvent(emptyRoom("room-test-2"), "messages.page", imageIntroPayload, NOW);
+    const twice = applyEvent(once!, "messages.page", imageIntroPayload, NOW);
+    expect(twice).toEqual(once);
   });
 
   it("모양이 다른 응답이면 null을 돌려주고 추측해서 저장하지 않는다", () => {

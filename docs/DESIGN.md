@@ -267,13 +267,18 @@ Message (관찰된 필드 중 쓰는 것만):
 type ZetaMessage = {
   id: string;                         // 예: "MESSAGE-8203955784237-1nAN". 시간순 아님
   sender: { type: "USER" | "BOT" };
-  contents: { type: string; speakerName: string | null; position: string; text: string }[];
+  contents: (
+    | { type: "TEXT"; speakerName: string | null; position: string; text: string }
+    | { type: string }               // IMAGE 등. 종류만 확인하고 저장하지 않는다
+  )[];
   candidateId: string | null;         // 재생성하면 바뀐다
   messageTime: string;                // ISO. 정렬 기준
   isIntro: boolean;                   // 플롯이 제공한 도입부
 };
 ```
-- `contents[].type`은 `"TEXT"`만 관찰됐다. 다른 type은 저장하지 않고 넘어간다.
+- `contents[].type`이 `"TEXT"`인 항목만 저장한다. 다른 type(실측: 도입부의 `IMAGE`, 필드는 `id`·`url`·`aspectRatio`)은 `type`만 확인하고 넘어간다. `TEXT` 항목은 필드가 하나라도 없으면 실패다.
+- 메시지 목록에는 유저·캐릭터가 아닌 메시지가 섞여 온다(실측: 이미지 도입부는 `sender.type`이 `SYSTEM`). 목록에서는 이런 메시지를 `sender.type`만 확인하고 저장하지 않는다. 전송 완료(`CHAT_COMPLETE`)와 재생성 응답은 유저·캐릭터 메시지만 받는다.
+- `TEXT` 항목이 하나도 없는 메시지는 저장하지 않는다. 그래서 저장된 개수는 "글이 있는 메시지" 수다(T5).
 - `position`: `LEFT`(캐릭터), `RIGHT`(유저), `NARRATOR`(내레이터). 내레이터의 `speakerName`은 `"내레이터"`.
 - 지문은 `text` 안에서 `*…*`로 감싸져 있다.
 - zod는 위 필드만 검사하고 나머지는 무시한다(strip). 필수 필드가 없거나 타입이 다르면 실패다.
@@ -584,7 +589,8 @@ type RuleRecap = {
 `docs/SCENARIOS.md`에 이 목록을 옮기고, 실제로 따라 하며 체크한다.
 
 ### 수집
-- [ ] zeta에서 대화방에 들어가면 `room:{id}`가 생기고 메시지 개수가 화면과 맞는다(인트로 포함).
+- [ ] zeta에서 대화방에 들어가면 `room:{id}`가 생기고 메시지 개수가 화면의 글 메시지 수와 맞는다(인트로 포함, 이미지뿐인 메시지 제외).
+- [ ] 도입부에 이미지가 있는 방에서도 글 메시지가 모두 저장되고 수집 중단 경고가 뜨지 않는다.
 - [ ] 메시지를 보내면 유저 메시지 1개와 응답 1개가 추가된다. 응답의 여러 화자가 `parts`로 나뉘어 있다.
 - [ ] 재생성 후 후보를 고르면 같은 id의 내용이 바뀌고 개수는 그대로다.
 - [ ] 위로 스크롤해 이전 메시지를 불러오면 그만큼 늘어난다. 같은 페이지를 다시 불러와도 개수가 늘지 않는다.
@@ -655,6 +661,13 @@ type RuleRecap = {
   ],
   "nextCursor": null, "prevCursor": null
 }
+```
+
+`fixtures/messages-page-image-intro.json` — 이미지 도입부가 섞인 목록(T5). 위와 같은 모양의 글 메시지 3개에 아래 메시지를 더하고, 캐릭터 응답 하나의 `contents`에 `TEXT`와 `IMAGE`를 함께 넣었다.
+```json
+{ "id": "MESSAGE-950-a", "roomId": "room-test-2", "sender": { "type": "SYSTEM" },
+  "contents": [{ "type": "IMAGE", "id": "IMAGE-1", "url": "https://example.com/lighthouse.png", "aspectRatio": 1.5 }],
+  "candidateId": null, "messageTime": "2026-11-28T09:59:00.000Z", "isIntro": true }
 ```
 
 `fixtures/stream-complete.txt` (SSE, 빈 줄로 이벤트 구분)

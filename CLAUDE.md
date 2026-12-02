@@ -52,6 +52,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 판별은 stream을 4번보다 먼저 한다.
 메시지: { id, sender:{type: USER|BOT}, contents:[{ type, speakerName, position: LEFT|RIGHT|NARRATOR, text }], candidateId, messageTime, isIntro }
 지문은 text 안에서 *...* 로 감싸져 있다. contents.type은 "TEXT"만 저장한다.
+TEXT가 아닌 contents(IMAGE 등)와, 목록에 섞인 USER·BOT이 아닌 메시지(SYSTEM)는 종류만 확인하고 저장하지 않는다(T5). 아는 종류의 모양이 어긋나면 지금처럼 멈춘다.
 
 ## 절대 지킬 불변식
 - zeta API(api.zeta-ai.io)로 요청을 새로 보내지 않는다. 관찰만 한다. 캐릭터 이미지는 zeta가 응답에 담아 준 주소를 `<img>`로 그대로 표시한다(토큰 없이, zeta 화면이 이미 하는 것과 같은 요청).

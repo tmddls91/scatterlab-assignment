@@ -1,8 +1,10 @@
 import {
   chatCompleteSchema,
+  isChatMessage,
   messagesPageSchema,
   messageUpdatedSchema,
   roomSchema,
+  type TextContent,
   type ZetaMessage,
 } from "./schema";
 import type { RoomRecord, StoredMessage } from "./types";
@@ -17,7 +19,7 @@ export function toStoredMessage(message: ZetaMessage, requestedAt: string): Stor
     id: message.id,
     sender: message.sender.type,
     parts: message.contents
-      .filter((content) => content.type === "TEXT")
+      .filter((content): content is TextContent => content.type === "TEXT")
       .map((content) => ({
         speaker: content.speakerName,
         position: content.position,
@@ -64,7 +66,11 @@ export function applyEvent(
   payload: unknown,
   requestedAt: string,
 ): RoomRecord | null {
-  const toStored = (message: ZetaMessage) => toStoredMessage(message, requestedAt);
+  // 이미지뿐인 메시지처럼 글이 하나도 없으면 리캡에 쓸 것이 없으므로 저장하지 않는다.
+  const toStored = (messages: ZetaMessage[]) =>
+    messages
+      .map((message) => toStoredMessage(message, requestedAt))
+      .filter((message) => message.parts.length > 0);
 
   switch (kind) {
     case "room.seen": {
@@ -77,18 +83,18 @@ export function applyEvent(
     case "messages.page": {
       const page = messagesPageSchema.safeParse(payload);
       if (!page.success) return null;
-      return mergeMessages(record, page.data.messages.map(toStored));
+      return mergeMessages(record, toStored(page.data.messages.filter(isChatMessage)));
     }
     case "message.completed": {
       const complete = chatCompleteSchema.safeParse(payload);
       if (!complete.success) return null;
       const { requestMessage, replyMessage } = complete.data;
-      return mergeMessages(record, [requestMessage, replyMessage].map(toStored));
+      return mergeMessages(record, toStored([requestMessage, replyMessage]));
     }
     case "message.updated": {
       const updated = messageUpdatedSchema.safeParse(payload);
       if (!updated.success) return null;
-      return mergeMessages(record, [toStored(updated.data.message)]);
+      return mergeMessages(record, toStored([updated.data.message]));
     }
   }
 }

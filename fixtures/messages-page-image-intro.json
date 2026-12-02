@@ -1,0 +1,51 @@
+{
+  "messages": [
+    {
+      "id": "MESSAGE-950-a",
+      "roomId": "room-test-2",
+      "sender": { "type": "SYSTEM" },
+      "contents": [
+        { "type": "IMAGE", "id": "IMAGE-1", "url": "https://example.com/lighthouse.png", "aspectRatio": 1.5 }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T09:59:00.000Z",
+      "isIntro": true
+    },
+    {
+      "id": "MESSAGE-949-b",
+      "roomId": "room-test-2",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "내레이터", "position": "NARRATOR", "text": "*안개 낀 새벽, 등대 아래 선착장에 낯선 배가 묶여 있다.*" }
+      ],
+      "candidateId": null,
+      "messageTime": "2026-11-28T10:00:00.000Z",
+      "isIntro": true
+    },
+    {
+      "id": "MESSAGE-948-c",
+      "roomId": "room-test-2",
+      "sender": { "id": "USER-u1", "type": "USER" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "Guest", "position": "RIGHT", "text": "*배 쪽으로 다가간다* 누구 있어요?" }
+      ],
+      "candidateId": "CANDIDATE-u-2",
+      "messageTime": "2026-11-28T10:01:00.000Z",
+      "isIntro": false
+    },
+    {
+      "id": "MESSAGE-947-d",
+      "roomId": "room-test-2",
+      "sender": { "id": "BOT-plot-1", "type": "BOT" },
+      "contents": [
+        { "type": "TEXT", "speakerName": "하윤", "position": "LEFT", "text": "쉿. 저 배, 어젯밤엔 없었어." },
+        { "type": "IMAGE", "id": "IMAGE-2", "url": "https://example.com/boat.png", "aspectRatio": 1 }
+      ],
+      "candidateId": "CANDIDATE-b-3",
+      "messageTime": "2026-11-28T10:01:05.000Z",
+      "isIntro": false
+    }
+  ],
+  "nextCursor": null,
+  "prevCursor": null
+}
