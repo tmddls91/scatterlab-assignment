@@ -26,6 +26,8 @@ const pagePayload = readJsonFixture("messages-page.json");
 const roomPayload = readJsonFixture("room.json");
 const putPayload = readJsonFixture("put-message.json");
 const imageIntroPayload = readJsonFixture("messages-page-image-intro.json");
+// 위로 스크롤해 받은 이전 페이지. 첫 페이지와 메시지 하나가 겹치고, 순서가 섞여 있다.
+const olderPagePayload = readJsonFixture("messages-page-older.json");
 const completePayload: unknown = JSON.parse(
   readFixture("stream-complete.txt")
     .split("\n")
@@ -207,6 +209,51 @@ describe("applyEvent", () => {
     const expected = apply([page, put]);
     expect(apply([put, page])).toEqual(expected);
     expect(expected.messages["MESSAGE-898-c"]?.candidateId).toBe("CANDIDATE-b-2");
+  });
+
+  describe("이전 페이지 병합(위로 스크롤)", () => {
+    const merged = [
+      "MESSAGE-901-z",
+      "MESSAGE-902-y",
+      "MESSAGE-900-a",
+      "MESSAGE-899-b",
+      "MESSAGE-898-c",
+    ];
+
+    it("겹치는 메시지는 한 번만 남고, 페이지 안의 순서가 섞여 있어도 시간순으로 정렬된다", () => {
+      const record = apply([
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+      ]);
+      expect(sortedMessages(record).map((each) => each.id)).toEqual(merged);
+    });
+
+    it("이전 페이지가 먼저 도착해도 결과가 같다", () => {
+      const record = apply([
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", pagePayload],
+      ]);
+      expect(sortedMessages(record).map((each) => each.id)).toEqual(merged);
+    });
+
+    it("같은 페이지를 다시 불러와도 개수가 늘지 않는다", () => {
+      const record = apply([
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", olderPagePayload, LATER],
+        ["messages.page", pagePayload],
+      ]);
+      expect(Object.keys(record.messages)).toHaveLength(5);
+    });
+
+    it("이전 페이지를 합쳐도 방 정보는 그대로다", () => {
+      const record = apply([
+        ["room.seen", roomPayload],
+        ["messages.page", pagePayload],
+        ["messages.page", olderPagePayload, LATER],
+      ]);
+      expect(record.plotName).toBe("등대의 밤");
+    });
   });
 
   it("이미지 도입부가 섞인 목록에서도 글이 있는 메시지는 모두 저장한다", () => {

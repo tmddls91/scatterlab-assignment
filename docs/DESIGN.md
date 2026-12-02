@@ -680,6 +680,8 @@ type RuleRecap = {
   "candidateId": null, "messageTime": "2026-11-28T09:59:00.000Z", "isIntro": true }
 ```
 
+`fixtures/messages-page-older.json` — 위로 스크롤해 받은 이전 페이지. 위와 같은 모양의 도입부 메시지 3개인데, 하나(`MESSAGE-900-a`)는 첫 페이지와 겹치고 나머지 둘은 더 이른 시각이며, 일부러 시간순이 아니게 넣었다. 겹침 제거와 `messageTime` 정렬을 확인하는 데 쓴다.
+
 `fixtures/stream-complete.txt` (SSE, 빈 줄로 이벤트 구분)
 ```
 data:{"event":"IN_PROGRESS","chunkMessage":{"contents":[{"type":"TEXT","speakerName":"하윤","position":"LEFT","text":"정말?"}]},"index":null}
