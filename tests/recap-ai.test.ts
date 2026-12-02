@@ -5,10 +5,11 @@ import {
   cacheKeyOf,
   errorCodeFor,
   readGeminiText,
+  recapToStore,
   validateAiRecap,
 } from "../src/core/recap-ai";
 import { emptyRoom, mergeMessages } from "../src/core/store";
-import type { RoomRecord, StoredMessage, StoredPart } from "../src/core/types";
+import type { RecapRecord, RoomRecord, StoredMessage, StoredPart } from "../src/core/types";
 
 const REQUESTED_AT = "2026-12-01T00:00:00.000Z";
 
@@ -304,5 +305,40 @@ describe("errorCodeFor", () => {
 
   it("그 밖은 NETWORK다", () => {
     expect(errorCodeFor(404, "")).toBe("NETWORK");
+  });
+});
+
+describe("recapToStore", () => {
+  const made: RecapRecord = {
+    cacheKey: "m3:-:3",
+    source: "ai",
+    episodeTitle: "제1화: 오지 않는 배",
+    lines: [
+      { text: "당신은 배가 오지 않는다고 말했다.", refs: [2] },
+      { text: "도겸은 오늘 밤 배가 온다고 했다.", refs: [4] },
+    ],
+    refs: {},
+    createdAt: REQUESTED_AT,
+  };
+  const failed: RecapRecord = {
+    cacheKey: "m5:-:5",
+    source: "error",
+    code: "UNAVAILABLE",
+    createdAt: REQUESTED_AT,
+  };
+
+  it("실패는 이전에 성공한 리캡을 덮지 않는다", () => {
+    expect(recapToStore(made, failed)).toBe(made);
+  });
+
+  it("저장된 것이 없거나 실패 기록뿐이면 새 실패를 남긴다", () => {
+    expect(recapToStore(undefined, failed)).toBe(failed);
+    expect(recapToStore({ ...failed, code: "NETWORK" }, failed)).toBe(failed);
+  });
+
+  it("성공은 언제나 새것으로 바꾼다", () => {
+    const newer: RecapRecord = { ...made, cacheKey: "m5:-:5", episodeTitle: "제2화: 밤의 손님" };
+    expect(recapToStore(made, newer)).toBe(newer);
+    expect(recapToStore(failed, newer)).toBe(newer);
   });
 });

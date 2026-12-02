@@ -1,5 +1,5 @@
 import { callGemini, GEMINI_MODELS_URL, REQUEST_TIMEOUT_MS } from "@/core/gemini";
-import { buildPrompt, cacheKeyOf } from "@/core/recap-ai";
+import { buildPrompt, cacheKeyOf, recapToStore } from "@/core/recap-ai";
 import {
   DEFAULT_SETTINGS,
   GEMINI_KEY_KEY,
@@ -84,7 +84,8 @@ async function makeAiRecap(roomId: string, force: boolean): Promise<RecapRespons
 
   if (typeof result === "string") {
     const failed: RecapRecord = { cacheKey, source: "error", code: result, createdAt };
-    await browser.storage.local.set({ [recapKey(roomId)]: failed });
+    // 성공한 리캡이 이미 있으면 그대로 두고, 실패는 응답으로만 알린다.
+    await browser.storage.local.set({ [recapKey(roomId)]: recapToStore(cached, failed) });
     return { ok: false, code: result };
   }
   const made: RecapRecord = { cacheKey, source: "ai", ...result, createdAt };

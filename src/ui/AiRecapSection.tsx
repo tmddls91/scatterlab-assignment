@@ -16,7 +16,16 @@ const ERROR_TEXT: Record<AiErrorCode, string | null> = {
 // 결정적 리캡 위에 얹는 AI 리캡 자리. 그릴 것이 없으면 아무것도 그리지 않는다.
 export function AiRecapSection({ view }: { view: AiView }) {
   if (view.state === "loading") return <p className="ai-status">AI 리캡을 만드는 중…</p>;
-  if (view.state === "ready") return <AiLines recap={view.recap} />;
+  if (view.state === "ready") {
+    return (
+      <>
+        {view.refreshFailed && (
+          <p className="ai-status">AI 리캡을 새로 만들지 못해 이전 리캡을 보여줘요</p>
+        )}
+        <AiLines recap={view.recap} />
+      </>
+    );
+  }
   if (view.state === "error") {
     const text = ERROR_TEXT[view.code];
     return text === null ? null : <p className="ai-status">{text}</p>;

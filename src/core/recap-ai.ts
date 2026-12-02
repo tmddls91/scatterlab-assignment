@@ -191,6 +191,12 @@ export function validateAiRecap(rawText: string, prompt: AiPrompt): ValidAiRecap
   return { episodeTitle, lines, refs };
 }
 
+// 이번 결과를 받고 저장소에 남길 리캡을 정한다. (실패 기록으로 이전에 성공한 리캡을 덮지 않음)
+export function recapToStore(previous: RecapRecord | undefined, next: RecapRecord): RecapRecord {
+  if (next.source === "error" && previous?.source === "ai") return previous;
+  return next;
+}
+
 // HTTP 실패를 화면에 보여줄 오류 종류로 바꾼다. 원인이 다르면 사용자가 할 일도 달라서 나눈다.
 export function errorCodeFor(status: number, responseText: string): AiErrorCode {
   if (status === 401) return "INVALID_KEY";
