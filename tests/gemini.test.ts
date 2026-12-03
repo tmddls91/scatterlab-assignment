@@ -145,6 +145,11 @@ describe("callGemini", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("503 뒤에 다시 부른 요청이 응답은 받았지만 다른 HTTP 실패면 혼잡으로 바꾸지 않는다", async () => {
+    stubFetch(failure(503), failure(404));
+    expect(await call()).toBe("NETWORK");
+  });
+
   it("요청 자체가 실패하면(오프라인 등) NETWORK이고 다시 부르지 않는다", async () => {
     const fetchMock = stubFetch(new TypeError("Failed to fetch"));
     expect(await call()).toBe("NETWORK");
