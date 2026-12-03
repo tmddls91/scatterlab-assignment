@@ -233,6 +233,7 @@ zeta-recap/
 │   │   └── options/             React, 설정
 │   ├── ui/                      카드와 패널이 함께 쓰는 React 조각 (RecapView 등)
 │   └── styles/tokens.css
+├── public/icon/                 확장 아이콘 PNG 16·32·48·128 
 └── tests/                       core 테스트 (*.test.ts)
 ```
 
@@ -487,7 +488,7 @@ type RuleRecap = {
 - `tabs.onActivated`, `tabs.onUpdated`(url 변경)에 다시 읽는다. `storage.onChanged`로 지금 보는 방의 `room:`·`recap:`·`status:` 변경을 받아 다시 그린다.
 
 **머리**
-- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 지금 보는 방의 수집 상태(`status:{roomId}`)가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요."
+- 플롯 이름, 한 줄 상태: "이 방에서 모은 메시지 45개" · 지금 보는 방의 수집 상태(`status:{roomId}`)가 `halted`면 경고 상자 "zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요. 새로고침하면 다시 시도해요." (중단은 그 페이지에서만 유지되고 새로고침하면 다시 수집을 시도한다, 9.3)
 
 **탭: 지난 이야기**
 - 카드와 같은 `RecapView` 컴포넌트(`src/ui/`)를 쓴다.
@@ -542,8 +543,8 @@ type RuleRecap = {
   --border: #34343c;
   --text: #f2f2f5;
   --text-sub: #a1a1aa;
-  --accent: #6d3cff;      /* zeta 주요 버튼의 보라. 구현 시 zeta 화면에서 실제 값을 확인해 맞춘다 */
-  --accent-weak: rgba(109, 60, 255, 0.16);
+  --accent: #6728ff;      /* zeta 주요 버튼(bg-primary-400)의 보라. 2026-12-02 zeta 화면에서 읽은 값 */
+  --accent-weak: rgba(103, 40, 255, 0.16);
   --warning: #f5b84b;
   --danger: #ff6b6b;
 
