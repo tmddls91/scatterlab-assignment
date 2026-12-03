@@ -94,15 +94,13 @@ export type KeyCheckResponse = { ok: boolean };
 export const OBSERVER_SOURCE = "zeta-recap";
 export const CONTENT_SOURCE = "zeta-recap-content";
 
-export type ObservedEvent =
-  | {
-      source: typeof OBSERVER_SOURCE;
-      type: TargetKind;
-      roomId: string;
-      requestedAt: string;
-      payload: unknown;
-    }
-  | { source: typeof OBSERVER_SOURCE; type: "observe.error"; roomId: string; reason: string };
+export type ObservedEvent = {
+  source: typeof OBSERVER_SOURCE;
+  type: TargetKind;
+  roomId: string;
+  requestedAt: string;
+  payload: unknown;
+};
 
 // 두 스크립트 중 어느 쪽이 먼저 붙을지 알 수 없어, 준비 신호를 양쪽에서 보낸다.
 export type ObserverReadySignal = { source: typeof OBSERVER_SOURCE; type: "observer.ready" };

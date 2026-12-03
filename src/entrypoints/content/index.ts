@@ -117,7 +117,7 @@ export default defineContentScript({
       }
       // 페이지도 같은 모양의 메시지를 보낼 수 있다. 봉투가 어긋난 것은 무시하고, 내용은 save에서 다시 검증
       const event = observedEventSchema.safeParse(message.data);
-      if (!event.success || event.data.type === "observe.error") return;
+      if (!event.success) return;
 
       const { type, roomId, requestedAt, payload } = event.data;
       // 저장 실패(용량, 확장 재시작 등)가 페이지 콘솔에 오류로 남지 않도록 

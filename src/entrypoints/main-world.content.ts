@@ -80,8 +80,8 @@ async function observe(
       const payload: unknown = await clone.json();
       send({ source: OBSERVER_SOURCE, type: kind, roomId, requestedAt, payload });
     }
-  } catch (error) {
-    send({ source: OBSERVER_SOURCE, type: "observe.error", roomId, reason: String(error) });
+  } catch {
+    // 복사본을 읽지 못하면 이 응답은 건너뛴다.
   }
 }
 
