@@ -24,7 +24,9 @@ export async function callGemini(
 
   // 혼잡(500번대)은 잠깐 뒤에 풀리기도 해서 한 번만 다시 부른다. 그래도 안 되면 사용자에게 알린다.
   await new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS));
-  return requestOnce(apiKey, prompt);
+  const second = await requestOnce(apiKey, prompt);
+  // 다시 부른 요청이 응답 없이 끝나면 새로 알게 된 이유가 없다. 방금 받은 혼잡 응답을 그대로 알린다(T9).
+  return second === "NETWORK" ? "UNAVAILABLE" : second;
 }
 
 async function requestOnce(apiKey: string, prompt: AiPrompt): Promise<ValidAiRecap | AiErrorCode> {

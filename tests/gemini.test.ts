@@ -117,6 +117,12 @@ describe("callGemini", () => {
     expect(await call()).toBe("RATE_LIMITED");
   });
 
+  it("503 뒤에 다시 부른 요청이 응답 없이 끝나면 혼잡으로 알린다", async () => {
+    const fetchMock = stubFetch(failure(503), new TypeError("Failed to fetch"));
+    expect(await call()).toBe("UNAVAILABLE");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("요청 자체가 실패하면(오프라인 등) NETWORK이고 다시 부르지 않는다", async () => {
     const fetchMock = stubFetch(new TypeError("Failed to fetch"));
     expect(await call()).toBe("NETWORK");
