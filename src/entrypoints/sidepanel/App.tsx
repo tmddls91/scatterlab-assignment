@@ -45,7 +45,8 @@ export function App() {
     <main className="panel">
       {status.value?.state === "halted" && (
         <p className="panel-warning" role="alert">
-          zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요.
+          zeta 화면 구조가 바뀌어 수집을 멈췄어요. zeta 이용에는 영향이 없어요. 새로고침하면 다시
+          시도해요.
         </p>
       )}
       {record && recap ? (
