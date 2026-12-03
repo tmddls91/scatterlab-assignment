@@ -21,7 +21,19 @@ export function splitSegments(text: string): Segment[] {
   return segments;
 }
 
-// 대사만 이어 붙인다. 
+export function splitPreviewSegments(text: string): Segment[] {
+  const starCount = text.split("*").length - 1;
+  const wasCutInsideNarration = text.endsWith("…") && starCount % 2 === 1;
+  if (!wasCutInsideNarration) return splitSegments(text);
+
+  const lastStar = text.lastIndexOf("*");
+  const segments = splitSegments(text.slice(0, lastStar));
+  const cutNarration = text.slice(lastStar + 1).trim();
+  if (cutNarration !== "") segments.push({ kind: "narration", text: cutNarration });
+  return segments;
+}
+
+// 대사만 이어 붙인다.
 export function dialogueOnly(text: string): string {
   return splitSegments(text)
     .filter((segment) => segment.kind === "dialogue")

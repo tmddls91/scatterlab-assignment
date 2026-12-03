@@ -4,6 +4,7 @@ import {
   formatDateTime,
   preview,
   relativeTime,
+  splitPreviewSegments,
   splitSegments,
   withoutNarrationMarks,
 } from "../src/core/text";
@@ -57,6 +58,41 @@ describe("splitSegments", () => {
       { kind: "narration", text: "웃는다" },
       { kind: "dialogue", text: "그래 *" },
     ]);
+  });
+});
+
+describe("splitPreviewSegments", () => {
+  it("잘리지 않은 미리보기는 splitSegments와 같게 나눈다", () => {
+    expect(splitPreviewSegments("*등불을 닦으며* 폭풍이 오기 전엔 늘 이래.")).toEqual([
+      { kind: "narration", text: "등불을 닦으며" },
+      { kind: "dialogue", text: "폭풍이 오기 전엔 늘 이래." },
+    ]);
+  });
+
+  it("지문이 잘려 닫는 표시가 없어도 지문으로 본다", () => {
+    expect(splitPreviewSegments("*비 내리는 항구 도시. 당신은 등대지기의…")).toEqual([
+      { kind: "narration", text: "비 내리는 항구 도시. 당신은 등대지기의…" },
+    ]);
+  });
+
+  it("대사 뒤의 지문이 잘린 경우 앞은 그대로 나누고 잘린 부분만 지문으로 본다", () => {
+    expect(splitPreviewSegments("*웃는다* 그래. *창가로 걸어가며 등불을…")).toEqual([
+      { kind: "narration", text: "웃는다" },
+      { kind: "dialogue", text: "그래." },
+      { kind: "narration", text: "창가로 걸어가며 등불을…" },
+    ]);
+  });
+
+  it("잘린 긴 원문을 preview로 줄인 결과에도 * 기호가 남지 않는다", () => {
+    const cut = preview("*" + "가".repeat(200) + "*", 120);
+    const segments = splitPreviewSegments(cut);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.kind).toBe("narration");
+    expect(segments[0]?.text.includes("*")).toBe(false);
+  });
+
+  it("잘리지 않은 글의 짝 없는 *는 splitSegments처럼 대사로 둔다", () => {
+    expect(splitPreviewSegments("별 * 하나")).toEqual([{ kind: "dialogue", text: "별 * 하나" }]);
   });
 });
 
