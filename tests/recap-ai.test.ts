@@ -87,6 +87,15 @@ describe("buildPrompt", () => {
     expect(buildPrompt(room([mention]))).toBeNull();
   });
 
+  it("플롯이 넣은 유저 발신 도입부만 있으면 내 메시지가 없는 방이므로 아무것도 보내지 않는다", () => {
+    const plotIntro: StoredMessage = { ...user("m2", minute(1), "여기가 등대인가요?"), isIntro: true };
+    const introOnly = room([
+      bot("m1", minute(0), [part("하윤", "어서 와.")]),
+      plotIntro,
+    ]);
+    expect(buildPrompt(introOnly)).toBeNull();
+  });
+
   it("닉네임을 아는 유저 메시지가 하나라도 있으면 그 닉네임으로 가린다", () => {
     const nameless: StoredMessage = {
       ...user("m1", minute(0), "제가 봤어요."),
