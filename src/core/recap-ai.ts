@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMyMessage } from "./recap-rule";
 import { sortedMessages } from "./store";
 import { preview } from "./text";
 import type { AiErrorCode, RecapRecord, RoomRecord, StoredMessage, StoredPart } from "./types";
@@ -77,10 +78,10 @@ export function buildPrompt(record: RoomRecord): AiPrompt | null {
   return { story: lines.join("\n"), sources, maxRef: lines.length };
 }
 
-// 유저 메시지의 화자명이 곧 닉네임이다. 화자명이 비어 있는 유저 메시지에서는 알 수 없다.
+// 내가 보낸 메시지의 화자명이 곧 닉네임이다. 화자명이 비어 있으면 알 수 없다.
 function findNicknames(messages: StoredMessage[]): string[] {
   const names = messages
-    .filter((message) => message.sender === "USER")
+    .filter(isMyMessage)
     .flatMap((message) => message.parts.map((part) => part.speaker ?? ""))
     .filter((name) => name !== "");
   return [...new Set(names)];

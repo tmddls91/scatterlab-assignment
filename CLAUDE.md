@@ -42,6 +42,7 @@ AI가 잘못 짠 코드를 사람이 리뷰에서 잡았다면 `docs/ai-log.md`�
 - src/entrypoints/sidepanel/ — 활성 탭 URL(/[a-z]{2}/rooms/{id})로 현재 방 추적, 탭 3개, 상태 화면.
 - src/entrypoints/options/ — 키 입력·확인, AI 동의(기본 꺼짐), 리캡 기준 시간, 로컬 데이터 지우기.
 - src/ui/ — 카드와 패널이 함께 쓰는 React 조각(RecapView 등).
+- public/icon/ — 확장 아이콘 PNG(직접 그린 책갈피 모양). WXT의 public 폴더는 src/가 아니라 저장소 루트 기준이다.
 - fixtures/ — 합성 응답(DESIGN.md 부록 A). 실제 크리에이터 대사·유저 정보는 넣지 않는다.
 
 ## 관찰 대상 (이것 외의 URL은 손대지 않는다)

@@ -66,6 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -115,6 +116,38 @@ describe("callGemini", () => {
   it("다시 불렀을 때의 실패는 그 실패의 코드로 돌려준다", async () => {
     stubFetch(failure(500), failure(429));
     expect(await call()).toBe("RATE_LIMITED");
+  });
+
+  it("503 뒤에 다시 부른 요청이 응답 없이 끝나면 혼잡으로 알린다", async () => {
+    const fetchMock = stubFetch(failure(503), new TypeError("Failed to fetch"));
+    expect(await call()).toBe("UNAVAILABLE");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("503 뒤에 다시 부른 요청이 30초 제한으로 끊겨도 혼잡으로 알린다", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("timed out", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    // 첫 요청은 503, 두 번째 요청은 응답하지 않다가 제한 시간에 끊긴다.
+    const neverAnswers = (signal: AbortSignal) =>
+      new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(failure(503))
+      .mockImplementationOnce((_url: string, init: RequestInit) => neverAnswers(init.signal!));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await call()).toBe("UNAVAILABLE");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("503 뒤에 다시 부른 요청이 응답은 받았지만 다른 HTTP 실패면 혼잡으로 바꾸지 않는다", async () => {
+    stubFetch(failure(503), failure(404));
+    expect(await call()).toBe("NETWORK");
   });
 
   it("요청 자체가 실패하면(오프라인 등) NETWORK이고 다시 부르지 않는다", async () => {
