@@ -39,9 +39,9 @@ zeta(zeta-ai.io) 대화방에 오랜만에 다시 들어오면, 지금까지의 
 요약 줄에 마우스를 올리면 그 줄의 근거가 된 실제 대사가 펼쳐져서, 요약이 대화에 있던 내용인지 바로 확인할 수 있습니다. 근거를 대지 못한 줄은 화면에 나오기 전에 버립니다.
 닉네임은 "당신"으로 바꿔서 보내고, Gemini가 혼잡하거나 키가 없어도 기본 리캡은 그대로 보입니다.
 
-| 카드의 AI 리캡 | 패널의 AI 리캡과 근거 |
-|:---:|:---:|
-| <img src="docs/images/card.png" width="320" alt="카드의 AI 리캡"> | <!-- TODO: panel-ai.png --> |
+| 패널의 AI 리캡 |
+|:---:|
+| <img src="docs/images/panel-ai.png" width="260" alt="AI 리캡이 나온 사이드패널"> |
 
 ---
 
@@ -118,6 +118,14 @@ npm run build
 | `npm run zip` | 배포용 zip |
 
 스택은 WXT, React, TypeScript, zod, Vitest입니다. 런타임 의존성은 react, react-dom, zod 세 개입니다.
+
+### 구조
+
+<p align="center">
+  <img src="docs/images/architecture.svg" width="100%" alt="zeta 탭의 관찰자·콘텐츠 스크립트·리캡 카드, 저장소, 사이드패널·설정·background, Gemini 사이의 데이터 흐름">
+</p>
+
+zeta 페이지가 원래 하던 요청의 응답 복사본을 관찰자가 읽어 콘텐츠 스크립트로 넘기고, 콘텐츠 스크립트가 검증해서 `chrome.storage.local`에 저장합니다. 카드와 사이드패널은 저장된 것을 읽어 보여 주기만 합니다. Gemini는 동의와 키가 있을 때만 background가 부릅니다.
 
 ```
 src/
