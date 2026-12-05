@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { splitPreviewSegments } from "@/core/text";
 import type { AiErrorCode } from "@/core/types";
 import type { AiRecap, AiView } from "./useAiRecap";
 
@@ -67,7 +68,15 @@ function AiLines({ recap }: { recap: AiRecap }) {
                     return (
                       <li key={ref}>
                         {source.speaker !== null && `${source.speaker}: `}
-                        {source.text}
+                        {splitPreviewSegments(source.text).map((segment, segmentIndex) =>
+                          segment.kind === "narration" ? (
+                            <em key={segmentIndex} className="ai-source-narration">
+                              {segment.text}{" "}
+                            </em>
+                          ) : (
+                            <span key={segmentIndex}>{segment.text} </span>
+                          ),
+                        )}
                       </li>
                     );
                   })}

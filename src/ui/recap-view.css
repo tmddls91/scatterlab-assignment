@@ -132,3 +132,7 @@
   font-size: var(--text-sm);
   color: var(--text-sub);
 }
+
+.ai-source-narration {
+  font-style: italic;
+}

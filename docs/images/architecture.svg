@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 400" width="780" height="400" font-family="'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="780" height="400" fill="#ffffff"/>
+
+  <!-- zeta 탭 -->
+  <rect x="10" y="10" width="300" height="380" rx="8" fill="#f6f5fb" stroke="#b9b3d6"/>
+  <text x="24" y="32" font-size="13" font-weight="700" fill="#333">zeta 탭 (zeta-ai.io)</text>
+
+  <rect x="30" y="45" width="260" height="50" rx="6" fill="#fff" stroke="#888"/>
+  <text x="160" y="66" font-size="13" font-weight="700" text-anchor="middle" fill="#111">zeta 페이지</text>
+  <text x="160" y="84" font-size="11" text-anchor="middle" fill="#555">api.zeta-ai.io로 fetch (원래 하던 요청)</text>
+
+  <rect x="30" y="125" width="260" height="50" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="160" y="146" font-size="13" font-weight="700" text-anchor="middle" fill="#111">관찰자 (MAIN world)</text>
+  <text x="160" y="164" font-size="11" text-anchor="middle" fill="#555">대상 4개 URL의 응답 복사본만 읽음</text>
+
+  <rect x="30" y="205" width="260" height="60" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="160" y="229" font-size="13" font-weight="700" text-anchor="middle" fill="#111">콘텐츠 스크립트</text>
+  <text x="160" y="248" font-size="11" text-anchor="middle" fill="#555">zod 검증 · 방별 저장 · 재입장 판단</text>
+
+  <rect x="30" y="305" width="260" height="50" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="160" y="326" font-size="13" font-weight="700" text-anchor="middle" fill="#111">리캡 카드</text>
+  <text x="160" y="344" font-size="11" text-anchor="middle" fill="#555">Shadow DOM, 화면 오른쪽 위</text>
+
+  <line x1="160" y1="95" x2="160" y2="124" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="168" y="114" font-size="11" fill="#444">res.clone()</text>
+  <line x1="160" y1="175" x2="160" y2="204" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="168" y="194" font-size="11" fill="#444">postMessage</text>
+  <line x1="160" y1="265" x2="160" y2="304" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="168" y="289" font-size="11" fill="#444">조건이 맞으면 띄움</text>
+
+  <!-- 저장소 -->
+  <rect x="360" y="195" width="150" height="80" rx="6" fill="#fffbe9" stroke="#b89b2e"/>
+  <text x="435" y="226" font-size="13" font-weight="700" text-anchor="middle" fill="#111">chrome.storage.local</text>
+  <text x="435" y="245" font-size="11" text-anchor="middle" fill="#555">room · recap · status</text>
+  <text x="435" y="260" font-size="11" text-anchor="middle" fill="#555">settings · geminiKey</text>
+
+  <line x1="290" y1="235" x2="359" y2="235" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="325" y="228" font-size="11" text-anchor="middle" fill="#444">쓰기</text>
+  <polyline points="435,275 435,330 291,330" fill="none" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="365" y="323" font-size="11" text-anchor="middle" fill="#444">읽기</text>
+
+  <!-- 오른쪽 -->
+  <rect x="560" y="45" width="210" height="50" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="665" y="66" font-size="13" font-weight="700" text-anchor="middle" fill="#111">사이드패널</text>
+  <text x="665" y="84" font-size="11" text-anchor="middle" fill="#555">지난 이야기 · 인물 · 내 선택 기록</text>
+
+  <rect x="560" y="125" width="210" height="50" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="665" y="146" font-size="13" font-weight="700" text-anchor="middle" fill="#111">설정</text>
+  <text x="665" y="164" font-size="11" text-anchor="middle" fill="#555">키 확인 · 동의 · 기준 시간</text>
+
+  <rect x="560" y="215" width="210" height="50" rx="6" fill="#fff" stroke="#6728ff" stroke-width="1.5"/>
+  <text x="665" y="236" font-size="13" font-weight="700" text-anchor="middle" fill="#111">background</text>
+  <text x="665" y="254" font-size="11" text-anchor="middle" fill="#555">Gemini 호출 · 재시도 · 검증</text>
+
+  <rect x="560" y="315" width="210" height="50" rx="6" fill="#fff" stroke="#888" stroke-dasharray="5 4"/>
+  <text x="665" y="336" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Google Gemini (선택)</text>
+  <text x="665" y="354" font-size="11" text-anchor="middle" fill="#555">동의와 내 키가 있을 때만</text>
+
+  <polyline points="420,195 420,70 559,70" fill="none" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="490" y="63" font-size="11" text-anchor="middle" fill="#444">읽기</text>
+  <polyline points="560,150 470,150 470,194" fill="none" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="515" y="143" font-size="11" text-anchor="middle" fill="#444">설정·키 쓰기</text>
+  <line x1="560" y1="240" x2="511" y2="240" stroke="#444" marker-end="url(#arrow)"/>
+  <text x="536" y="232" font-size="11" text-anchor="middle" fill="#444">리캡</text>
+  <line x1="665" y1="265" x2="665" y2="314" stroke="#444" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="673" y="294" font-size="11" fill="#444">화자명과 본문만</text>
+
+  <text x="390" y="388" font-size="11" text-anchor="middle" fill="#555">보라색 테두리가 이 확장이 만든 부분입니다</text>
+</svg>
